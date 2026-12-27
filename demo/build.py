@@ -136,7 +136,7 @@ def main():
     group.add_argument("--pair", choices=[x[1] for x in PROGRAM], help="the named scene and its successor")
     parser.add_argument("--cold", action="store_true", help="test normal loads in place of continuous cuts")
     parser.add_argument("--sound", action="store_true", help="use soundtrack in single-scene build")
-    parser.add_argument("--mix", choices=("original","A","B"), default=None,
+    parser.add_argument("--mix", choices=("original","A","B","air","sparkle","blend"), default=None,
                         help="select the chip arrangement when generating the score")
     parser.add_argument("--start", help="set initial scene")
     parser.add_argument("--skip-gen", action="store_true", help="reuse generated data")
@@ -145,7 +145,7 @@ def main():
     if args.skip_gen and args.mix is not None:
         parser.error("--skip-gen reuses the existing score. Generate the selected mix first.")
     if args.mix is None:
-        args.mix = "B"
+        args.mix = "blend"
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     write(out / "header.bin", header())

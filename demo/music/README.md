@@ -1,6 +1,8 @@
 # Undertow score
 
-Mix B is the default arrangement. Its FM melody uses gentler modulation, a quieter PSG echo and selective octave doubling. Maelstrom pairs a descending keyboard figure with an octave sweep in a lower register. The score events still drive the visual accents. Use `--mix original` or `--mix A` when building to audition the earlier arrangements.
+The default mix is called blend. It keeps the arrangement of Mix B and adds treble. Hi-hats and cymbals take their noise clock from the muted third PSG tone, which runs up to four times faster than the fixed rate. The bell, pad and lead patches have brighter overtones, at half strength in the busiest scenes. Quiet scenes gain a few high square-wave notes. Hats fall back to the fixed noise rate wherever the third tone is already playing.
+
+In Mix B the FM melody uses gentler modulation, a quieter PSG echo and selective octave doubling. Maelstrom pairs a descending keyboard figure with an octave sweep in a lower register. The score events still drive the visual accents. Use `--mix original`, `--mix A` or `--mix B` when building to audition the earlier arrangements. `--mix air` has only the bright hats, and `--mix sparkle` only the bright bells.
 
 The opening call rises from C sharp to F sharp and falls back through E. It first appears at half speed, returns over the manta flight and climbs a whole tone on the way out. After the A major daylight section the final F sharp chord has a major third. The loop answers it in the minor.
 
@@ -99,8 +101,8 @@ python -B demo/music/check_fm.py out/undertow --json out/undertow/checks/fm60.js
 python -B demo/music/check_fm.py out/undertow --pal --json out/undertow/checks/fm50.json
 ```
 
-In the complete show plus the first returning bar, both runs sent 66,867 FM register writes and 737 drum commands. The PAL run combined two score ticks on 2,062 refreshes. There were 10,189 nonempty packets on NTSC and 8,502 on PAL. The test followed 149 distinct registers and made 3,347,872 comparisons across the two runs, all matching.
+In the complete show plus the first returning bar, both runs sent 66,857 FM register writes and 737 drum commands. The PAL run combined two score ticks on 2,062 refreshes. There were 10,189 nonempty packets on NTSC and 8,502 on PAL. The test followed 149 distinct registers and made 3,347,872 comparisons across the two runs, all matching.
 
 ### Mixer timing
 
-The two packet pages share a one-byte mailbox. The Z80 must consume one packet before the 68000 publishes the next. At nominal clocks, allowing two sample periods for handoff, the longest ordinary packet leaves 7.62 ms of slack on NTSC. The longest PAL pair leaves 10.89 ms. A chapter restore has 160 writes at most and leaves 4.74 ms on NTSC. These are calculated margins for bus holds and interrupt jitter. Any new owner of the Z80 bus would share that allowance. The kernel uses no stack and keeps interrupts disabled. Only 28 bytes of Z80 RAM are unallocated.
+The two packet pages share a one-byte mailbox. The Z80 must consume one packet before the 68000 publishes the next. At nominal clocks, allowing two sample periods for handoff, the longest ordinary packet leaves 7.54 ms of slack on NTSC. The longest PAL pair leaves 10.82 ms. A chapter restore has 160 writes at most and leaves 4.74 ms on NTSC. These are calculated margins for bus holds and interrupt jitter. Any new owner of the Z80 bus would share that allowance. The kernel uses no stack and keeps interrupts disabled. Only 28 bytes of Z80 RAM are unallocated.

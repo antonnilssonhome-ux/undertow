@@ -33,6 +33,10 @@ KIT = {'kick': 0xe0, 'soft': 0xe2, 'knock': 0xe4, 'tap': 0xe6, 'mute1': 0xee,
        'snare': 0xf0, 'ghost': 0xf2, 'rim': 0xf4, 'clap': 0xf6, 'tick': 0xf8, 'mute2': 0xfe}
 
 
+# Bars whose arrangement is bright already: Flight, Optics, Fracture, Trench, Reactor.
+BUSY = frozenset((*range(8, 16), *range(48, 64), *range(72, 80), *range(96, 104)))
+
+
 def midi(note):
     if not isinstance(note, str):
         return note
@@ -51,7 +55,7 @@ def pitch(n):
     return (block << 11) + min(f, 2047)
 
 
-def kit(mix='original'):
+def kit(mix='original', bright=None):
     """Two signed sample lanes. Every sample and its decay are synthesized."""
     rng = random.Random(2612)
     sin = math.sin
@@ -59,6 +63,8 @@ def kit(mix='original'):
     tau = math.tau
     tanh = math.tanh
     warmth = {'original': 0, 'A': .5, 'B': 1}[mix]
+    if bright:
+        warmth = .35
 
     def make(kind, count):
         data = bytearray()
@@ -96,7 +102,7 @@ def kit(mix='original'):
                 knock=make('knock', 1040), rim=make('rim', 674))
 
 
-def player(out, verify=False, mix='original'):
+def player(out, verify=False, mix='original', bright=None):
     code = bytes.fromhex((HERE / 'tide.hex').read_text())
     if verify:
         path = out / 'tide.bin'
@@ -108,7 +114,7 @@ def player(out, verify=False, mix='original'):
     image[:len(code)] = code
     for i, register in enumerate(REGISTERS):
         image[0x100 + i*2:0x102 + i*2] = bytes([register, register])
-    samples = kit(mix)
+    samples = kit(mix, bright)
     addresses = {'mute1': SIL, 'mute2': SIL}
     for drum, payload in samples.items():
         addresses[drum] = len(image)
@@ -156,7 +162,14 @@ def c_data(name, data, kind='u8', exported=False):
 
 class Song:
     def __init__(self, mix='original'):
-        self.mix = mix
+        # Air has bright hats, sparkle has bright bells and blend has both.
+        # All three start from the arrangement of mix B.
+        self.bright = mix if mix in ('air', 'sparkle', 'blend') else None
+        self.airy = mix in ('air', 'blend')
+        self.shiny = mix in ('sparkle', 'blend')
+        self.mix = 'B' if self.bright else mix
+        self.hats = {}
+        self.polished = {}
         self.fm = [dict() for _ in range(5)]
         self.tones = [dict() for _ in range(3)]
         self.noise = {}
@@ -202,6 +215,8 @@ class Song:
             return
         assert t >= 0 and duration > 0
         pitch0 = midi(name)
+        if self.shiny and ch:
+            voice = self.polish(voice, 1 if t//96 in BUSY else 2)
 
         def envelopes(i):
             n = pitch0 + sweep * i / duration
@@ -258,7 +273,8 @@ class Song:
             mod = .19 * math.sin(i*.566) * min(1, max(0, i-6)/10)
             pos = n + mod + bend * max(0, 1-i/8)**2
             frequencies = tuple(pitch(pos+f) for f in partials)
-            levels = (12, 31 - 13*curve, 39 - 17*curve, 51 - 18*curve)
+            lift = {'air': 3, 'sparkle': 6, 'blend': 6}.get(self.bright, 0)
+            levels = (12, 31 - 13*curve, 39 - lift*.6 - 17*curve, 51 - lift - 18*curve)
             return frequencies, tuple(round(v) for v in levels), 0xf0
 
         self.fm[2][t] = duration, bank, C, envelopes
@@ -305,6 +321,59 @@ class Song:
             return
         assert t >= 0 and length > 0
         self.noise[t] = length, mode, volume, fade, rise
+
+    def polish(self, voice, amount):
+        """Lift the bell overtones of a patch and leave its body alone."""
+        if (voice, amount) not in self.polished:
+            algorithm, operators, carriers = voice
+            shiny = []
+            for i, (tune, tl, *rest) in enumerate(operators):
+                ratio = tune & 15
+                if i in carriers:
+                    tl -= (2 if ratio > 1 else 0) * amount
+                else:
+                    tl -= (4 if ratio > 2 else 1) * amount
+                shiny.append((tune, max(0, tl), *rest))
+            self.polished[voice, amount] = algorithm, tuple(shiny), carriers
+        return self.polished[voice, amount]
+
+    def hat(self, t, length, volume, fade, *, rise=0, period=5):
+        """Noise clocked by the muted third oscillator, well above its own
+        fastest rate. A period of 5 shifts at 22 kHz, against 7 kHz."""
+        if t < END:
+            self.hats[t] = min(length, END-t), max(0, volume), fade, rise, period
+
+    def place_hats(self):
+        """Give way to octave doublings and sweeps that need the oscillator."""
+        busy = bytearray(END)
+        for t, (length, _, volume, _, _, _) in self.tones[2].items():
+            if volume < 15 or self.noise.get(t, (0, 0))[1] == 0xe7:
+                busy[t:t+length] = b'\1' * len(busy[t:t+length])
+        for t, (length, volume, fade, rise, period) in self.hats.items():
+            if length > 48 and any(busy[t:t+length]):
+                # Fit a long wave into the gaps between the star notes.
+                a = t
+                while a < t+length:
+                    b = a
+                    while b < t+length and not busy[b]:
+                        b += 1
+                    if b-a >= 16:
+                        self.swell(a, b-a, volume, fade, (b-a)*2//5, period)
+                    a = b+1
+                continue
+            if any(busy[t:t+length]):
+                self.hiss(t, length, volume, fade, 0xe4, rise)
+                continue
+            self.swell(t, length, volume, fade, rise, period)
+
+    def swell(self, t, length, volume, fade, rise, period):
+        n = 69 + 12*math.log2(PSG_CLOCK / (32*period) / 440)
+        self.tone(2, t, length, n, 15, 0)
+        self.hiss(t, length, volume, fade, 0xe7, rise)
+
+    def free(self, lane, t, length):
+        """True if nothing on this noise or tone lane sounds in the span."""
+        return not any(a < t+length and a+v[0] > t for a, v in lane.items())
 
     def fm_lane(self, channel, events):
         ops = self.fm[channel]
@@ -389,6 +458,7 @@ class Song:
 
     def compile(self, out, verify=False, solo=None):
         import lead
+        self.place_hats()
         fm = [[] for _ in range(END)]
         psg = [[] for _ in range(END)]
         fm[0].extend(((REG[0x22], 0x0b), (REG[0x27], 0)))
@@ -452,7 +522,7 @@ class Song:
         assert len(key_index) == 32
         pulses = bytes((l << 4) | h for l, h in zip(self.low, self.high))
         out.mkdir(exist_ok=True, parents=True)
-        image = player(out, verify, self.mix)
+        image = player(out, verify, self.mix, self.bright)
         assert len(image) % 2 == 0
         live, extra = lead.build(restore)
         # The two mailboxes fill at playback. Don't store or upload 1 KiB of zeros.

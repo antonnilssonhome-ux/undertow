@@ -72,7 +72,7 @@ In [Bloom](fx/bloom.s) seven moving lights contribute to a scalar field. The lar
 
 The five melodic FM channels can open up into more independent lines by giving each operator on channel 3 a pitch. The [Z80 program](music/tide.s80) writes FM data and mixes two local drum streams into channel 6. Four synthesized percussion sounds take 6,628 bytes. Each of the 40 paths through the mixer takes 264 Z80 clocks before bus holds. It never has to reach through a bank window into cartridge ROM while the VDP is transferring graphics.
 
-The [FM trace](music/check_fm.py) follows each message from the cartridge to the Z80 and checks the resulting YM2612 registers in BlastEm. The show and one returning bar produced 66,867 FM writes and 737 drum commands in each region. PAL combined two ticks on 2,062 refreshes. All 3,347,872 register comparisons agreed with the score.
+The [FM trace](music/check_fm.py) follows each message from the cartridge to the Z80 and checks the resulting YM2612 registers in BlastEm. The show and one returning bar produced 66,857 FM writes and 737 drum commands in each region. PAL combined two ticks on 2,062 refreshes. All 3,347,872 register comparisons agreed with the score.
 
 A note in the composition can drive a shared pulse or a specific movement. In Siren, the earpiece shows four phase accumulators driven by the pitches and levels of the four FM operators, slowed to a visible rate. In Current, a climbing Shepard glissando turns the ridge faster and faster. At the break the console takes one position from every four lines of the last ridge. The 56 resulting sparks converge on the isolated ping, then travel to the projected coordinates of Reactor's opening trefoil.
 
@@ -91,7 +91,7 @@ The base VRAM layout places the plane tables at `C000` and `E000`, the sprite ta
 
 ### Accounted space
 
-[The map audit](budget.py) follows all 320 linked ranges in address order. Executable sections, including embedded tables, occupy 392,012 bytes. The other sections occupy 3,791,404 bytes. Constants include the film, textures, palettes, patch dictionaries, musical events and geometric lookup tables.
+[The map audit](budget.py) follows all 320 linked ranges in address order. Executable sections, including embedded tables, occupy 391,984 bytes. The other sections occupy 3,793,628 bytes. Constants include the film, textures, palettes, patch dictionaries, musical events and geometric lookup tables.
 
 | Group | Bytes | Group | Bytes |
 |---|---:|---|---:|
@@ -103,9 +103,9 @@ The base VRAM layout places the plane tables at `C000` and `E000`, the sprite ta
 | Temple | 107,178 | Current | 148,844 |
 | Reactor | 288,230 | Daybreak | 240,888 |
 | Coda | 342,214 | Eclipse | 9,252 |
-| Music | 205,877 | Shared radius table | 65,536 |
+| Music | 208,101 | Shared radius table | 65,536 |
 | System | 12,184 | Alignment | 34 |
-| **Used** | **4,183,388** | **Padding** | **10,916** |
+| **Used** | **4,185,612** | **Padding** | **8,692** |
 
 The flat image is exactly 4,194,304 bytes. [The linker](cart.ld) places 53,364 bytes in 68000 work RAM, including a 51,200-byte scratch area that the effects share. This leaves 12,172 bytes above the static allocation for the stack. The Z80 allocation leaves 28 bytes spare.
 
@@ -129,10 +129,10 @@ A main update counts a call that presents a new pose. An intermediate transfer c
 | Current | 768 | 768 | 5,728 | 187 |
 | Reactor | 768 | 768 | 5,060 | 206 |
 | Ascent | 768 | 260 | 5,476 | 190 |
-| Daybreak | 768 | 768 | 4,972 | 210 |
+| Daybreak | 768 | 768 | 4,972 | 209 |
 | Coda | 768 | 768 | 5,968 | 211 |
 
-These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 26 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
+These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 27 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
 
 ## Further reading
 

@@ -59,7 +59,20 @@ def beat(song, bar, style, *, end=16, fill=0, crash=False, swing=0):
             song.drum(t, 'snare')
         elif step in ghost and (step % 4 != 3 or i in (0, 2)):
             song.drum(late, 'ghost')
-        if step % 4 == 2:
+        if getattr(song, 'airy', False):
+            # Open hats between the beats, a splash behind the backbeat and
+            # light sixteenths. The accents below still drive the pictures.
+            if step in snares:
+                song.hat(t, 9, loudness-3, 12, period=7)
+            elif step % 4 == 2:
+                song.hat(t, 12 if style in ('hero', 'peak') else 8, loudness-3, 10)
+            elif step % 4 == 0:
+                song.hat(t, 4, loudness, 9)
+            elif (step + i) % 4 == 1 or style in ('peak', 'rush'):
+                song.hat(late, 3, loudness+1, 7)
+            if step % 4 == 2:
+                song.accent(t, 6, 7)
+        elif step % 4 == 2:
             song.hiss(t, 9 if style in ('hero', 'peak') else 6, loudness, 8)
             song.accent(t, 6, 7)
         elif step % 4 == 0:
@@ -67,7 +80,10 @@ def beat(song, bar, style, *, end=16, fill=0, crash=False, swing=0):
         elif (step + i) % 4 == 1 or style in ('peak', 'rush'):
             song.hiss(late, 3, loudness + 4, 5)
     if crash:
-        song.hiss(start, 30, 2, 11)
+        if getattr(song, 'airy', False):
+            song.hat(start, 12, 0, 5, period=4)
+        else:
+            song.hiss(start, 30, 2, 11)
         song.accent(start, 15, 23)
     if fill:
         hits = {
@@ -101,7 +117,7 @@ def run(song, bar, harmony, pattern, *, voice=p.prism, level=3, ch=3, octave=0,
         if token.isupper():
             n += 12
         pan = (L, R, R, L)[(i + bar) % 4] if width else C
-        shade = {'original': 0, 'A': 1, 'B': 3}[song.mix]
+        shade = {'original': 0, 'A': 1, 'B': 3}[song.mix] - 2*(song.shiny)
         song.note(ch, t, length, n, voice, level + (1, 4, 0, 3)[i % 4] + shade, pan,
                   duck=duck, color=shade)
         if echo:
@@ -134,6 +150,10 @@ def phrase(song, bar, melody, *, voice=p.crest, level=0, ch=4, pan=C, shift=0,
     """A compact monophonic part in sixteenths (start, length, pitch, bend)."""
     soften = {'original': 0, 'A': 2, 'B': 5}[song.mix]
     delay_level = {'original': 12, 'A': 13, 'B': 14}[song.mix]
+    if song.bright:
+        delay_level = 13
+    if song.shiny:
+        soften = 2
     for event in melody:
         step, beats, name, *ornament = event
         t = bar * 96 + round(step * speed) + delay
@@ -163,6 +183,39 @@ CREST = (
     ((0, 3, 'E5'), (4, 2, 'D5'), (6, 3, 'B4'), (10, 3, 'A4'), (14, 2, 'F#4')),
     ((0, 3, 'G#4'), (3, 2, 'B4'), (6, 3, 'C#5', -1), (9, 2, 'D#5'), (12, 3, 'F5')),
 )
+
+
+def surf(s, start, end, level, span=192):
+    """Slow waves of bright noise in the gaps of a quiet scene."""
+    if not s.airy:
+        return
+    for t in range(start*96, end*96, span):
+        if s.free(s.noise, t, span-6) and s.free(s.hats, t, span-6):
+            s.hat(t, span-6, level, 14-level, rise=span*2//5, period=6)
+
+
+def shaker(s, bar, pattern, level):
+    """Soft bright ticks on an eighth-note grid. No visual accents."""
+    if not s.airy:
+        return
+    for i, mark in enumerate(pattern):
+        t = bar*96 + i*12
+        if mark != '.' and s.free(s.noise, t, 6):
+            s.hat(t, 6, level - 2*(mark == 'X'), 5)
+
+
+def twinkle(s, bar, harmony, pattern, level=12):
+    """Quiet square-wave stars two octaves over the chord, with an echo."""
+    if not s.shiny:
+        return
+    for i, mark in enumerate(pattern):
+        if mark == '.':
+            continue
+        n = harmony[int(mark)] + 24
+        for delay, soft in ((0, 0), (18, 2)):
+            t = bar*96 + i*12 + delay
+            if t < END and s.free(s.tones[2], t, 9):
+                s.tone(2, t, 9, n, level+soft, 3)
 
 
 def horizon(s):
@@ -199,6 +252,9 @@ def horizon(s):
     phrase(s, 4, CREST[2], voice=p.reed, speed=12, level=3, vibrato=.10)
     phrase(s, 6, CREST[3], voice=p.reed, level=2)
     phrase(s, 7, CREST[7][:-1], voice=p.laser)
+    surf(s, 0, 7, 6)
+    for b, h in enumerate((Fsm, Fsm, D, D, A, A, E)):
+        twinkle(s, b, h, ('...4..3.', '.5....4.')[b % 2])
 
 
 def flight(s):
@@ -346,6 +402,9 @@ def medusa(s):
     wash(s, 32*96, 93, 106, 57, 4)
     wash(s, 34*96, 146, 57, 109, 6, 118)
     wash(s, 39*96, 93, 66, 116, 3, 83)
+    for i, h in enumerate(roots[:7]):
+        shaker(s, 32+i, '.x.x.x.x' if i < 4 else '.x.X.x.X', 9)
+        twinkle(s, 32+i, h, ('..4...3.', '.3...5..')[i % 2], 13)
 
 
 def bloom(s):
@@ -490,6 +549,10 @@ def siren(s):
                 s.tone(1, t+step*12, 8, h[3 + (step & 1)]+12, 12, 4)
         if i in (0, 1, 3, 7):
             wash(s, t+48 if i else t, 48 if i else 79, 74, 105, 6, 32)
+    # Breath before each phrase, then a light pulse with the heartbeat.
+    surf(s, 64, 72, 6, 48)
+    for i, h in enumerate((Fsm, D, A, E, Bm, Ac, G, Cs)):
+        twinkle(s, 64+i, h, ('.4...5..', '..3...4.')[i % 2])
 
 
 def trench(s):
@@ -553,6 +616,9 @@ def temple(s):
             s.drum(t+48, 'rim')
             s.drum(t+84, 'ghost')
     wash(s, 87*96+48, 43, 74, 115, 3, 33)
+    for i, h in enumerate((Fsm, G, Bm, D, Fsm, G, D)):
+        shaker(s, 80+i, '..x...x.' if i < 4 else '.xX..xX.', 8)
+        twinkle(s, 80+i, h, ('...5..4.', '..4..3..')[i % 2])
 
 
 def current(s):
@@ -679,6 +745,8 @@ def daybreak(s):
         phrase(s, b, songline[i], voice=p.arc if i < 6 else p.crest, level=-1,
                double=i < 6, vibrato=.15)
         s.tone(1, t, 57, h[4], 13, 2, vibrato=.055)
+        if not s.airy:
+            twinkle(s, b, h, ('..5...4.', '...3..5.')[i % 2])
 
 
 def coda(s):
@@ -708,6 +776,9 @@ def coda(s):
     phrase(s, 125, ((0, 5, 'G#4'), (6, 4, 'B4'), (11, 4, 'C#5')), voice=p.ping)
     s.note(4, 126*96, 142, 'F#5', p.voice, 1, bend=-1, slide=7, vib=.11, breath=19)
     wash(s, 126*96, 158, 109, 60, 6, 45)
+    surf(s, 120, 126, 7)
+    for i, h in enumerate((D, E, Fsm, Ac, D, Cs, Fs)):
+        twinkle(s, 120+i, h, ('..4...5.', '.3...4..')[i % 2], 13)
     for t in range(127*96, END):
         s.trim[t] = round(85*((t-127*96)/96)**2)
 
@@ -715,7 +786,7 @@ def coda(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--mix', choices=('original', 'A', 'B'), default='B')
+    parser.add_argument('--mix', choices=('original', 'A', 'B', 'air', 'sparkle', 'blend'), default='blend')
     parser.add_argument('--verify-z80', action='store_true', help='reassemble and compare the Z80 kernel')
     parser.add_argument('--solo', help='FM 12345, PSG abcn, drums d. Example: --solo d1n')
     args = parser.parse_args()
