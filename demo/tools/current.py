@@ -75,7 +75,9 @@ def glass():
     z[(w<24)&(edge<5)]=3
     z[(s<0)|(s>1)|(w==0)]=0
     f=tiles(z)
-    flags=np.where(f.any(1),0x8000,0)
+    # Priority lights a whole 8 x 8 cell, including its clear pixels, and
+    # a highlight there turns the backdrop grey. Light only solid cells.
+    flags=np.where(f.all(1),0x8000,0)
     a,stream=dedup(f,flags,64,1,rows=64)
     a[32:]&=0x7fff
     b=a[:,::-1].copy()
@@ -90,7 +92,7 @@ def shade(surface,color,size):
     y,x=np.mgrid[:64,:256]
     a=y/64*math.tau
     u=x+3*np.sin(a+x*.032)+5*np.sin(a*.5+x*.02)**2
-    f=np.sin(u*math.tau/14.8+.72*np.cos(a*2))+.31*np.cos(a*2+x*.032)
+    f=np.sin(u*math.tau/12+math.tau*5/8+.72*np.cos(a*2))+.31*np.cos(a*2+x*.032)
     q=np.where(f<-.35,15,np.where(f>.5,14,0))
     rng=np.random.default_rng(9987)
     for x,y in rng.integers([0,2],[256,61],(16,2)):

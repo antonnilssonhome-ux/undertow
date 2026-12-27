@@ -25,7 +25,7 @@ The VDP still has 64 palette entries. The three brightness ranges come from the 
 
 1. [The material generator](tools/current.py) fits a smooth cyclic path through 512 base inks. Three offset samples from that path color the flutes in the glass. It also makes one mirrored face at different widths and a table of projected lengths for a rotating square.
 2. [The 68000](fx/spectrum.s) integrates the twist along the tower. It computes the projected width of each face, puts the metal belt over the shorter face and separates the two planes for the double helix. The width selects a texture row. Horizontal scroll places the ridge. During the split the two sides exchange priority.
-3. [The light solver](tools/caustics.py) traces which points of **one repeating 256 × 64 texture** can light each ink in the untouched performance. It moves 290 of the 16,384 points, preserving the last occurrence of every already covered combination. The 857,088 checks are 558 frames times 512 inks times three light levels. The only output of that adjustment is an 8 KiB sprite mask. The music supplies the radius changes. The controller can steer away from the solved path.
+3. [The light solver](tools/caustics.py) traces which points of **one repeating 256 × 64 texture** can light each ink in the untouched performance. It moves 226 of the 16,384 points, preserving the last occurrence of every already covered combination. The 857,088 checks are 558 frames times 512 inks times three light levels. The only output of that adjustment is an 8 KiB sprite mask. The music supplies the radius changes. The controller can steer away from the solved path.
 4. The horizontal interrupt changes three inks and the vertical scroll of both planes. The first instruction writes a pair of colors to a port selected on the previous line. A third write can show at x = 12. The left rail is designed to carry precisely that color, and the right rail supplies a check at x = 307. Neither rail contributes to the count above.
 
 The 68000 takes interrupts between instructions. One long register save could put a color in the wrong place. The foreground code reserves A5 for the moving pointer and A6 for the VDP. [The build](build.py) splits long compiler-generated saves on the time-critical paths, then disassembles the result to check the register choices. The ten-loop BlastEm tests compared the two rail pixels on 1,653,120 NTSC and 1,377,600 PAL scanlines with zero differences. The [Siren braid](fx/prism.s) uses one changing entry per line and moving light operators over the portrait. Its peak was 675 output colors on Genesis Plus GX.
@@ -100,12 +100,12 @@ The base VRAM layout places the plane tables at `C000` and `E000`, the sprite ta
 | Medusa including its decoder | 1,038,745 | Bloom | 256,782 |
 | Optics | 228,996 | Fracture | 123,204 |
 | Siren | 114,704 | Trench | 407,006 |
-| Temple | 107,178 | Current | 148,872 |
+| Temple | 107,178 | Current | 148,844 |
 | Reactor | 288,230 | Daybreak | 240,888 |
 | Coda | 342,214 | Eclipse | 9,252 |
 | Music | 205,877 | Shared radius table | 65,536 |
 | System | 12,184 | Alignment | 34 |
-| **Used** | **4,183,416** | **Padding** | **10,888** |
+| **Used** | **4,183,388** | **Padding** | **10,916** |
 
 The flat image is exactly 4,194,304 bytes. [The linker](cart.ld) places 53,364 bytes in 68000 work RAM, including a 51,200-byte scratch area that the effects share. This leaves 12,172 bytes above the static allocation for the stack. The Z80 allocation leaves 28 bytes spare.
 

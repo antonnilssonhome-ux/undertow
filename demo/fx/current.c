@@ -42,6 +42,10 @@ _Static_assert(16384+sizeof(Tube)<=sizeof work,"glass scratch");
 #define MASK 1200
 #define LAMPS 0xb800
 #define SHIFT 0xbc00
+/* The double helix opens and closes on the chord changes of bars 2
+   and 6. The light solver in tools/caustics.py uses the same two ticks. */
+#define OPEN 192
+#define CLOSE 576
 
 static void winding(u16 first,u16 end)
 {
@@ -294,25 +298,25 @@ u32 current_cue(u16 t)
     s16 gap=0;
     u16 power=pulse(t)>>4;
     u16 turn=t+((product(t,t))>>10);
-    if (t<320) {
-        u16 distance=320-t;
+    if (t<OPEN) {
+        u16 distance=OPEN-t;
         u16 taper=lo(distance,96);
         r=25+(taper>>2);
         spin=mul8(taper,980+wave(t));
         theta=32768-product(distance,taper<<3);
         if (t<88) r=div_u(product(r,t),88);
-    } else if (t<544) {
-        u16 distance=lo(t-320,544-t);
+    } else if (t<CLOSE) {
+        u16 distance=lo(t-OPEN,CLOSE-t);
         r=25;
         spin=0;
         theta=32768;
         phase=lo(distance,64);
         gap=-(phase*5>>3);
     } else {
-        u16 distance=t-544;
+        u16 distance=t-CLOSE;
         r=25+lo(distance>>2,25);
-        spin=distance*5;
-        theta=32768+product(distance,distance)*12;
+        spin=distance*6;
+        theta=32768+product(distance,distance)*17;
         if (t>685) r=lo(r,738-lo(t,738));
     }
     r=hi(r+(power>>2),2);

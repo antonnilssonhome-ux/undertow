@@ -11,6 +11,10 @@ import sys
 import numpy as np
 
 
+# The double helix is open between these ticks. Keep in step with current.c.
+OPEN,CLOSE=192,576
+
+
 def samples(glass, color, projection):
     """Match the visible front face with its candidate sprite texels.
 
@@ -24,6 +28,11 @@ def samples(glass, color, projection):
     compose.current(song)
     bass=song.low[88*96:96*96]
     sys.path.pop(0)
+    # Only solid cells of the glass bank carry priority. The outline sits
+    # in unlit cells, so its pixels cannot reach all three light levels.
+    solid=(glass.reshape(64,8,64,8)!=0).all((1,3))
+    solid[32:]=False
+    lit=np.repeat(np.repeat(solid,8,0),8,1)
     sine=np.array([round(256*math.sin(math.tau*i/256)) for i in range(256)])
     size=np.frombuffer(projection,">u2").reshape(64,256,2).astype(int)
     ink=np.frombuffer(color,">u2").reshape(-1,3)
@@ -39,20 +48,20 @@ def samples(glass, color, projection):
         phase=spin=0
         theta=32768
         radius=25
-        if t<320:
-            taper=min(320-t,96)
+        if t<OPEN:
+            taper=min(OPEN-t,96)
             radius+=taper>>2
             spin=taper*(980+sine[t&255])>>8
-            theta-=(320-t)*taper*8
+            theta-=(OPEN-t)*taper*8
             if t<88:
                 radius=radius*t//88
-        elif t<544:
-            phase=min(t-320,544-t,64)
+        elif t<CLOSE:
+            phase=min(t-OPEN,CLOSE-t,64)
         else:
-            d=t-544
+            d=t-CLOSE
             radius+=min(d//4,25)
-            spin=d*5
-            theta+=12*d*d
+            spin=d*6
+            theta+=17*d*d
         radius+=bass[t]>>2
         origin=3*t if t<88 else turn+169
         # The CRAM port is a line ahead of the vertical scroll fetch.
@@ -72,8 +81,10 @@ def samples(glass, color, projection):
         else:
             back_a=band&(left<right)
             back_b=band&(left>=right)
-        a=glass[left[:,None],(x[None,:]-(center-delta)[:,None])&511]
-        b=glass[right[:,None],511-((x[None,:]-(center+delta)[:,None])&511)]
+        u=(x[None,:]-(center-delta)[:,None])&511
+        a=np.where(lit[left[:,None],u],glass[left[:,None],u],0)
+        u=511-((x[None,:]-(center+delta)[:,None])&511)
+        b=np.where(lit[right[:,None],u],glass[right[:,None],u],0)
         a[back_a]=0
         b[back_b]=0
         pixel=np.where(a!=0,a,b)
@@ -81,6 +92,68 @@ def samples(glass, color, projection):
         ids.append(rows[v,pixel[v,u]-13]+512*(t-61))
         texels.append((((v+2*turn)&63)*256+u).astype(np.int32))
     return np.concatenate(ids),np.concatenate(texels)
+
+
+def settle(value,original,hist,groups,peers,starts,covers,ends):
+    """Remove loose dots left by the greedy pass without losing a colour.
+
+    Lift one adjusted texel at a time. Give each constraint that depended
+    on it a new texel along an existing edge. Keep the result only if the
+    whole pattern becomes smoother, otherwise put everything back.
+    """
+    near=np.array([1,-1,256,-256,255,-255,257,-257])
+    bond=np.array([10,10,7,7,4,4,4,4])
+    star=original==3
+    def rough(p,v):
+        n=value[(np.asarray(p)[...,None]+near)&16383]
+        return np.where(n==3,0,abs(n-np.asarray(v)[...,None]))@bond
+    def put(p,v):
+        uses=covers[ends[p]:ends[p+1]]
+        np.subtract.at(hist,(uses,value[p]),1)
+        np.add.at(hist,(uses,v),1)
+        value[p]=v
+    for sweep in range(12):
+        moved=0
+        loose=np.flatnonzero((value!=original)&~star)
+        for p in loose[np.argsort(-rough(loose,value[loose]),kind="stable")]:
+            old=value[p]
+            choice=min((v for v in range(3) if v!=old),key=lambda v:(rough(p,v),v!=original[p]))
+            gain=int(rough(p,old)-rough(p,choice))
+            if gain<=0:
+                continue
+            log=[(p,old)]
+            put(p,choice)
+            uses=np.unique(covers[ends[p]:ends[p+1]])
+            lost=uses[hist[uses,old]<1]
+            ok=len(lost)<=24
+            for key in lost if ok else ():
+                if hist[key,old]:
+                    continue
+                opts=np.unique(peers[starts[key]:starts[key+1]])
+                opts=opts[~star[opts]&(value[opts]!=old)&(opts!=p)]
+                cost=rough(opts,np.full(len(opts),old))-rough(opts,value[opts])
+                for i in np.argsort(cost,kind="stable"):
+                    if gain-cost[i]<=0:
+                        break
+                    r,was=opts[i],value[opts[i]]
+                    touched,count=np.unique(covers[ends[r]:ends[r+1]],return_counts=True)
+                    if (hist[touched,was]<=count).any():
+                        continue
+                    log.append((r,was))
+                    put(r,old)
+                    gain-=int(cost[i])
+                    break
+                else:
+                    break
+                if not hist[key,old]:
+                    break
+            if ok and (hist[lost,old]>0).all():
+                moved+=1
+            else:
+                for r,was in reversed(log):
+                    put(r,was)
+        if not moved:
+            break
 
 
 def fit(q,glass,color,projection):
@@ -131,6 +204,7 @@ def fit(q,glass,color,projection):
             value[p]=out
             frozen[p]=True
             break
+    settle(value,original,counts(),groups,peers,starts,covers,ends)
     if counts()[:,:3].min()<1:
         raise ValueError("Check glass and operator coverage for the revised arrangement")
     print("Current",np.count_nonzero(original!=value),"of",value.size,
