@@ -1,0 +1,153 @@
+; UNDERTOW. A packet reader and two-voice sample player in local Z80 RAM.
+; Nothing leaves the Z80 bus except YM2612 writes. The 68000 plays the PSG.
+;
+; 0000..00df    code, silent sample, mailbox
+; 00e0..00ff    little-endian drum addresses. Bit 4 of the index selects voice.
+; 0100..01ff    compact FM opcode to register number
+; 0200..03ff    packet A
+; 0400..05ff    packet B
+; 0600..1fff    samples, signed, zero terminated
+;
+; Main registers point to the two drums. Alternate HL walks the packet.
+; No stack, bank switching, timers, interrupts or self-modifying code.
+; The paths below balance at 264 T-states/sample before external bus holds.
+
+SIL         EQU     $00dc
+ENDCODE     EQU     $00dd
+MAIL        EQU     $00de
+            ORG     $0000
+            DI
+            LD      A,$b6
+            LD      ($4002),A
+            LD      A,$c0
+            LD      ($4003),A
+            LD      HL,ENDCODE
+            LD      D,$01
+            LD      B,$40
+            EXX
+            LD      A,$2b
+            LD      ($4000),A
+            LD      A,$80
+            LD      ($4001),A
+            LD      DE,SIL
+            LD      HL,SIL
+            NOP
+            LD      A,$2a
+            LD      ($4000),A
+
+; 123 clocks from here through the DAC write.
+sample      LD      A,(DE)
+            OR      A
+            JP      Z,idle1
+            INC     DE
+            JP      read2
+idle1       NOP
+            NOP
+            NOP
+            NOP
+read2       LD      C,A
+            LD      A,(HL)
+            OR      A
+            JP      Z,idle2
+            INC     HL
+            JP      combine
+idle2       NOP
+            NOP
+            NOP
+            NOP
+combine     ADD     A,C
+            JP      PO,linear
+            RLCA                    ; Positive overflow wraps negative.
+            SBC     A,A             ; Make the clipped DAC byte ff or 00.
+            JP      emit
+linear      XOR     $80             ; Signed to offset binary.
+            LD      C,0
+            NOP
+emit        LD      ($4001),A
+
+; 141 clocks until sample. A queued write lands 30 Z80 clocks after its
+; address, with another 40 clocks before restoring the DAC address.
+            EXX
+            LD      A,(HL)
+            CP      $fe
+            JP      NC,special
+            LD      E,A
+            RLCA
+            AND     2
+            LD      C,A
+            LD      A,(DE)
+            LD      (BC),A
+            INC     C
+            INC     HL
+            LD      A,(HL)
+            INC     HL
+            LD      (BC),A
+            NOP
+            NOP
+            NOP
+            NOP
+            LD      A,$2a
+            EXX
+            LD      ($4000),A
+            JP      sample
+
+; 28 clocks used. ff = end of packet. The 68000 publishes the next packet
+; by writing its page number to MAIL after its terminating ff is in place.
+special     JP      Z,drum
+            LD      A,(MAIL)
+            OR      A
+            JP      Z,waiting
+            LD      H,A
+            XOR     A
+            LD      L,A
+            LD      (MAIL),A
+            REPT    3
+            LD      A,0
+            ENDM
+            NOP
+            NOP
+            NOP
+            NOP
+            EXX
+            JP      sample
+waiting     REPT    5
+            LD      DE,$0100
+            ENDM
+            NOP
+            NOP
+            NOP
+            EXX
+            JP      sample
+
+; 38 clocks used. fe = trigger or stop one of the drums.
+drum        INC     HL
+            LD      A,(HL)
+            INC     HL
+            EXX
+            BIT     4,A
+            JP      NZ,second
+            LD      C,A
+            LD      B,0
+            LD      A,(BC)
+            LD      E,A
+            INC     C
+            LD      A,(BC)
+            LD      D,A
+            LD      A,0
+            NOP
+            NOP
+            JP      sample
+second      LD      C,A
+            LD      B,0
+            LD      A,(BC)
+            LD      L,A
+            INC     C
+            LD      A,(BC)
+            LD      H,A
+            LD      A,0
+            NOP
+            NOP
+            JP      sample
+
+            BLOCK   SIL-$,$00
+            DB      $00,$ff,$00,$00
