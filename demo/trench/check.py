@@ -112,10 +112,10 @@ class Projector:
         pillar=(below>=6)&(level>=3)&(level<span-1)
         bright=(below==0)|(level==0)|(window&(side==0))|(pillar&(side==1))
         front=np.where(bright,body+0x1111,body)
-        front=np.where(shade,0x1111,np.where(window&(side==1),0x5787,front))
+        front=np.where(window&(side==1),0x5787,front)
         back=np.where(below==0,body|0x2222,body)
         band=(distance<=32)&(below>=6)
-        back=np.where(band&(level==0),0x5787,np.where(band&shade,0x2222,back))
+        back=np.where(band&(level==0),np.where(side==0,0x2222,0x5787),back)
         colour=np.where(near,front,back)
         sky=self.far[yaw//4+cols[:,None],np.maximum(0,y+FOG_ROWS-72)]
         return np.where(hits.any(2),colour,sky)

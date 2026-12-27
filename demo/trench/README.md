@@ -33,6 +33,17 @@ material. The 68000 computes the eye position, yaw, pitch and bank every
 two video ticks. Camera control uses fixed-point arithmetic and sine
 tables. No frames of the flight are stored.
 
+A ray moves one to seven cells per step, so anything one cell deep can
+appear in one picture and vanish in the next. The towers are solid
+blocks five cells wide with one lit and one shaded side. Some have
+lost part of their top. A raised ring road three cells wide runs just
+inside the camera path, with lamp posts on its inner edge. Side roads
+and an avenue tie it to the towers and the stairs. Dark sand lines the
+kerbs. The dunes are limited to waves of 17 cells or more and a height
+of five, with finer ripples only in their colour. The bright tones
+belong to the roads and ruins. Beyond 33 world units a step can clear the outer wall of a tower
+and land on the lamp inside, so the lamps fade into the haze there.
+
 The terrain uses the front-to-back projection principle described in
 [Sebastian Macke's Voxel Space explanation](https://github.com/s-macke/VoxelSpace).
 The view is cylindrical. Twenty-four depths per ray sample the surface
@@ -49,8 +60,8 @@ each probe. The base pointer applies altitude to every sample at once.
 
 The exposed height of each wall determines how far to jump into a
 sequence of stores. Each store chooses an ink just by naming a register.
-The sequence itself draws the coping, shadows, fluted faces and blue
-glaze at the projected spacing for that depth. The two sides of a
+The sequence itself draws the coping, fluted faces and small blue
+windows at the projected spacing for that depth. The two sides of a
 nearby column can use different inks. At medium distances the courses
 continue on the individual rays, then disappear in the fog beyond 32
 world units. A shallow wall gets a fine vertical shadow from the height

@@ -46,8 +46,8 @@
     move.w d0,(a3)+
     move.w d0,(a4)+
     .elseif ((level==1)&&(depth>=7))
-    move.w d7,(a3)+
-    move.w d7,(a4)+
+    move.w d2,(a3)+
+    move.w d2,(a4)+
     .elseif ((level==2)&&(depth>=7))
     move.w d0,(a3)+
     move.w d6,(a4)+
@@ -68,9 +68,11 @@
     .rept 51
     .set level,(depth-1)%\spacing
     .if ((level==0)&&(depth>=7)&&(sample<=LAST_COURSE))
-    move.w d6,(\dest)+
-    .elseif ((level==1)&&(depth>=7)&&(sample<=LAST_COURSE))
+    .ifc \dest,a3
     move.w d5,(\dest)+
+    .else
+    move.w d6,(\dest)+
+    .endif
     .else
     move.w d2,(\dest)+
     .endif

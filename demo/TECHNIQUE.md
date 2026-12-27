@@ -124,7 +124,7 @@ A main update counts a call that presents a new pose. An intermediate transfer c
 | Optics | 1,152 | 414 | 6,172 | 205 |
 | Fracture | 384 | 384 | 6,048 | 210 |
 | Siren | 768 | 768 | 5,132 | 197 |
-| Trench | 768 | 408 | 6,384 | 205 |
+| Trench | 768 | 408 | 6,384 | 202 |
 | Temple | 768 | 768 | 5,656 | 206 |
 | Current | 768 | 768 | 5,728 | 187 |
 | Reactor | 768 | 768 | 5,060 | 206 |

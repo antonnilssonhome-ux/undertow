@@ -66,29 +66,52 @@ def ocean():
     rng=np.random.default_rng(7633)
     y,x = np.mgrid[-128:128,-128:128]
     r = np.hypot(x,y)
-    theta = np.arctan2(y,x)
     # Several octaves of smooth periodic noise. The first slopes are long
     # enough to survive the wider world-space spacing of the far samples.
     relief = np.zeros_like(r)
+    ripple = np.zeros_like(r)
     for wavelength,weight in ((52,1.3),(29,.82),(17,.48),(10,.26),(5,.12)):
         for _ in range(4):
             a,phase = rng.random(2)*math.tau
             u = np.cos(a)*x+np.sin(a)*y
-            relief += weight*np.sin(u*math.tau/wavelength+phase)*.6
+            # The camera takes steps of one to seven cells. Shorter waves
+            # would appear and vanish between two pictures.
+            if wavelength>=17:
+                relief += weight*np.sin(u*math.tau/wavelength+phase)*.6
+            elif wavelength>=10:
+                ripple += np.sin(u*math.tau/wavelength+phase)*.35
     wall = np.clip((r-59)/16,0,1)
     isles = np.exp(-((r-28)/10)**2)
-    h=np.rint(np.clip(wall*8+isles*4+relief*2.35-1,0,12))
-    h = np.where((r>41)&(r<60),np.minimum(h,3),h)
+    slope=np.clip(wall*4+isles*3+relief*2-1,0,5)
+    slope = np.where((r>41)&(r<60),np.minimum(slope,3),slope)
     # A passage through the northern approach.
     path=(abs(x)<12)&(y<0)
-    h = np.where(path,0,h)
-    dy,dx=np.gradient(h)
-    light = -dx*.65-dy*.48+relief*.16
-    color = np.rint(np.clip(light+2.6,1,5))
-    water=np.sin(.42*x+.2*y)+np.sin(y*.77)+.6*relief
-    water=np.clip(np.rint(.7+water*.68),0,3)
-    color=np.where(h>0,color,water)
-    color=np.where((h==0)&(np.sin(theta*23+r*.3)>.94)&(water>=2),4,color)
+    slope = np.where(path,0,slope)
+    # Raised roads join the towers, the square and the stairs. The ring
+    # runs just inside the camera path, so it curves away up ahead. All
+    # are three cells wide, more than one step of a near ray.
+    away = abs(r-41)-1.5
+    for j in range(10):
+        a = (j+(.3 if j%2 else .8))*math.tau/10
+        u = np.cos(a)*x+np.sin(a)*y
+        v = np.cos(a)*y-np.sin(a)*x
+        if np.sin(a)<-.75:
+            continue
+        spoke = np.where((u>(24 if j%2 else 34))&(u<(70 if j%2 else 42)),abs(v)-1.5,99)
+        away = np.minimum(away,spoke)
+    avenue = np.where((y<-24)&(y>-84),abs(x)-3.5,99)
+    away = np.minimum(away,avenue)
+    road = away<=0
+    # Sand drifts up to the kerb and never hides it.
+    slope = np.minimum(slope,1+np.clip(away,0,9)*.5)
+    h=np.rint(slope)
+    h[road]=2
+    # Sand keeps to three quiet tones. The bright ones belong to the ruins.
+    dy,dx=np.gradient(slope)
+    light = -dx*.65-dy*.48+ripple*.24
+    color = 2+(light>.22)-(light<-.22).astype(int)
+    color[road] = 4
+    color[(away>0)&(away<=2.5)] = 1
     def pattern(mask, level, material):
         h[mask]=level
         if np.isscalar(material):
@@ -96,28 +119,27 @@ def ocean():
         else:
             color[mask]=material[mask]
 
-    def stone(xx,yy,sx,sy,ht,glow=6):
+    def stone(xx,yy,half,ht,glow=6,fall=None):
+        """A solid tower. Every part is at least two cells deep, so a ray
+        cannot step over it and the faces hold still as the camera turns."""
         u=x-xx
         v=y-yy
-        # Rubble and a luminous cap, with one warm, one shadowed face.
-        d=np.maximum(np.abs(u)-sx,np.abs(v)-sy)
-        # Carved shoulders and a high broken spine with a light in the slit.
-        l=np.abs(u)+np.abs(v)
-        pattern((d<=3)&(l<9),2,1)
-        pattern((d<=2)&(l<8),3,np.where(u+v<0,3,1))
-        pattern((d<=1)&(l<7),4,4)
-        pattern(d==0,5,np.where(u+v<0,3,1))
-        pattern(d<0,ht-3,np.where(u+v<0,4,2))
-        # A pair of raised merlons on each face. The two across the
-        # approach frame a burning slit, those on the side a recess.
-        for across,along,w,t,bias in ((u,v,sx,sy,0),(v,u,sy,sx,-1)):
-            edge=(abs(across)==w-1)&(abs(along)<t)
-            pattern(edge,ht-2+bias,np.where(along<0,4,2))
-            pattern(edge&(abs(along)==1),ht+bias,3)
-            pattern(edge&(along==0),ht-1+bias,glow if bias else 2)
-        pattern((abs(u)<=1)&(abs(v)<=1),ht-1,2)
-        pattern((u==0)&(abs(v)<=1),min(15,ht+1),glow)
-        pattern((u==0)&(v==0),min(15,ht+2),5)
+        d=np.maximum(np.abs(u),np.abs(v))-half
+        lit=u+v<0
+        pattern(d<=2,2,np.where(lit,3,1))
+        shaft=d<=0
+        pattern(shaft,ht,np.where(lit,4,1))
+        # A lamp shines through the middle of every side.
+        if glow and fall is None:
+            pattern(shaft&((u==0)|(v==0)),ht,glow)
+        if fall is None:
+            return
+        # One side has come down. Only the lamp that runs into the break is
+        # left. The other would show its whole length through the gap.
+        dx,dy=((1,0),(0,1),(-1,0),(0,-1))[fall%4]
+        pattern(shaft&(u*dx+v*dy>=1),ht-3,np.where(lit,4,1))
+        if glow:
+            color[shaft&(u*dy-v*dx==0)]=glow
 
     # Successive terraces cap the submerged caldera.
     d=np.maximum(abs(x),abs(y))
@@ -127,18 +149,28 @@ def ocean():
     pattern(d<=4,14,3)
     pattern(d<=2,15,5)
     # Slender sun pillars on the offshore ring. A second pair marks the gate.
-    for j in range(14):
-        a = (j+.3)*math.tau/14
+    for j in range(10):
+        a = (j+.8)*math.tau/10
         xx,yy=round(34*math.cos(a)),round(34*math.sin(a))
         if abs(xx)<15 and yy<0:
             continue
-        stone(xx,yy,3+(j%3==0),3,9+j%6,6+j%2)
-    for j in range(12):
-        a=(j+.75)*math.tau/12
-        stone(round(69*math.cos(a)),round(69*math.sin(a)),3,3,8+(j*5)%7)
+        stone(xx,yy,2,8+j*2%3,6 if j%2 else 0,j)
+    for j in range(9):
+        a=(j+.75)*math.tau/9
+        stone(round(69*math.cos(a)),round(69*math.sin(a)),2,9+j%2,0,j+1)
     for xx in (-9,9):
-        stone(xx,-27,3,3,13,7)
-        stone(xx,-18,3,3,11,6)
+        stone(xx,-27,2,11,6)
+        stone(xx,-18,2,12,6)
+    # Lamp posts, two cells square, light the inner edge of the ring road.
+    for j in range(20):
+        a = (j+.5)*math.tau/20
+        xx,yy = math.floor(38*math.cos(a)),math.floor(38*math.sin(a))
+        if abs(xx)<12 and yy<0:
+            continue
+        post = (x>=xx)&(x<=xx+1)&(y>=yy)&(y<=yy+1)
+        # The lamp fills two opposite corners. Every side shows one half
+        # in light and one in stone.
+        pattern(post&(h<=5),5,np.where((x-xx)==(y-yy),6,2))
     # The temple stairs emerge in the direction of the last turn.
     aisle=(abs(x)<5)&(y<0)&(y>=-26)
     h[aisle]=np.clip((y[aisle]+26)//2,0,12)
@@ -321,8 +353,9 @@ def lighting(b):
                     shades.append(0x1111*u+[0,0x0101,0x1111][n])
                 elif m==6:
                     # Two hot nibbles between stone edges give each lamp
-                    # an inset. Its rim picks up the light on the course.
-                    shades.append(0x4cd5 if fog<.32 else 0x6dd6 if fog<.65 else 0x5656)
+                    # an inset. Farther out one step of the ray can jump over
+                    # the outer wall, so the lamp fades into the haze there.
+                    shades.append(0x4cd5 if depth<33 else 0x5656)
                 else:
                     shades.append(0x5dd5 if fog<.54 else 0x7dd7 if fog<.75 else 0x7777)
             for i in range(EYE_ROWS):

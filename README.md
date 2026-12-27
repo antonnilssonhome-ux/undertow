@@ -39,7 +39,7 @@ python -B demo/build.py
 Get-FileHash out/undertow/Undertow.md
 ```
 
-Open **`out/undertow/Undertow.md`** as a Mega Drive ROM in an emulator. The file is a flat cartridge image. The 1E96 build has SHA-256 `5612436106724c3b119c8d74b7801092fd3c10ddb108194fe3651e598523656b`.
+Open **`out/undertow/Undertow.md`** as a Mega Drive ROM in an emulator. The file is a flat cartridge image. The 62B7 build has SHA-256 `27eebe15914b354fde565fba6005f271b63e7c4104b31924612ffce8dc03dd58`.
 
 The show loops after 3 minutes 25 seconds on NTSC. PAL advances six score ticks every five refreshes. The demo contains bright flashes and fast rotation.
 
