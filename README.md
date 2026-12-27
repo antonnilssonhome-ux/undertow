@@ -63,3 +63,9 @@ python -B demo/check_show.py out/undertow --core genesis_plus_gx --passes 1 --pa
 ```
 
 The [prepared assets](demo/assets/) are enough for a full build. The [offline tools](demo/tools/) document the earlier conversion steps. Some take source illustrations, film clips, SciPy or OpenCV as additional inputs. The repository excludes the original media, compilers, emulator binaries and recordings.
+
+## Use anything you like
+
+Undertow is free for any use under [CC0 1.0](LICENSE). That covers the code, the art and the music. Copy one routine or take the whole thing, change it, sell it, put it in your own project. You don't have to ask, share your changes or mention where it came from. A link back is always appreciated.
+
+The three jellyfish clips in Medusa were filmed by NOAA and were already in the public domain. NOAA asks for a credit when you use them, and the [credits](CREDITS.md#underwater-film) list the names to use.
