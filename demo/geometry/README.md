@@ -160,7 +160,8 @@ of the scene on NTSC, where part of the background in the leftmost 15 pixels
 sits one line higher for a sixtieth of a second. Timing, sound and controls
 are not affected. This is an accepted variance between hardware revisions,
 and the cartridge has no workaround for it. The figures come from an
-emulator and have not been checked on a real console.
+emulator. The show has run on a real Japanese Model 1, but this variance
+has not been checked on a real Model 3.
 
 ## Checks
 
@@ -191,7 +192,8 @@ allows four lines for the wing lights above the mirror. It tests up to
 eight nearby particle timings for each pose, counting the entire width
 of each sprite. The busiest lines reached 19 sprites and
 264 sprite pixels, including the late transfer to sprites. These are
-emulator and software checks. Physical hardware remains a separate test.
+emulator and software checks. The show has also run on a real Japanese
+Model 1.
 
 The same five emulator and region combinations also passed both joins.
 Compared with a separate build using `--cold -D CHECK_RESIDUE`, only

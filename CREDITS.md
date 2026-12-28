@@ -1,6 +1,8 @@
 # Undertow credits
 
-OpenAI **Codex**, primarily running **Astra 6.3**, created the engine, graphics effects, music, sound driver, build tools and tests.
+OpenAI **Codex**, primarily running **Astra 6.3**, created the original engine, graphics effects, music, sound driver, build tools and tests.
+
+Anthropic's **Claude Opus 5.6** made later improvements. It reworked Trench, Current and the Medusa close-up, made the manta move more smoothly, repaired details in Reactor and Coda, and made the brighter default mix.
 
 OpenAI image generation supplied the illustrations for Horizon, Flight, Siren and Temple, including the koi. The [tile converter](demo/tools/art.py) fits the artwork to the Mega Drive palette and reuses mirrored patterns. The [fish renderer](demo/fx/swim.s) bends the converted sprite over 20 joints.
 

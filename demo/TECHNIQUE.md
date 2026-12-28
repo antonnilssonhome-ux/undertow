@@ -2,7 +2,7 @@
 
 [Playing and building the demo](../README.md) · [Score](music/README.md) · [Art and film](../CREDITS.md)
 
-Undertow targets the 68000, Z80, VDP, YM2612 and PSG in a standard Mega Drive. The ROM has a flat 4 MiB address space. It uses no mapper, extra RAM, coprocessor, disc or external audio. The timing and test results below come from emulator runs of the full show and individual diagnostic builds. Some measurements cover earlier revisions.
+Undertow targets the 68000, Z80, VDP, YM2612 and PSG in a standard Mega Drive. The ROM has a flat 4 MiB address space. It uses no mapper, extra RAM, coprocessor, disc or external audio. The timing and test results below come from emulator runs of the full show and individual diagnostic builds. Some measurements cover earlier revisions. The show has also run on a real Japanese Model 1 console. That run is not part of these figures.
 
 ## Glass in 1,407 colors
 

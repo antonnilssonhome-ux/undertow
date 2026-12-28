@@ -194,5 +194,5 @@ Isolated captures with the score and scripted steering recorded zero
 missed draws on Genesis Plus GX, PicoDrive and BlastEm in NTSC and PAL. The
 largest isolated DMA batch was 4,296 bytes. On the continuous path it
 reaches 5,060 bytes as the lift opens. The capture counter found a peak of 101
-colours on one NTSC frame. These results come from emulators. Physical
-hardware remains a separate test.
+colours on one NTSC frame. These results come from emulators. The show
+has also run on a real Japanese Model 1.

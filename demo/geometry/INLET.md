@@ -56,5 +56,5 @@ art banks at once. It checks the arc projection, the patterns, flip
 bits and palette indices for every visible point, then verifies the
 restored city map and pattern banks. The reference samples the submitted
 scroll tables, so it checks their contents independently of horizontal
-interrupt timing. Emulator captures and a physical console test are
-separate checks for that timing.
+interrupt timing. Emulator captures check that timing separately, and
+the show has also run on a real Japanese Model 1.

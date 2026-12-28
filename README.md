@@ -2,9 +2,11 @@
 
 A playable music demo for the Sega Mega Drive / Genesis. Sixteen scenes share one 4 MiB cartridge. A 128-bar score takes the camera from the ocean surface to the seabed and back into orbit.
 
-**OpenAI Codex, primarily running Astra 6.3, created the code, effects and score.** [Credits and source material](CREDITS.md)
+**OpenAI Codex, primarily running Astra 6.3, created the original code, effects and score. Claude Opus 5.6 later improved the graphics, motion and sound.** [Credits and source material](CREDITS.md)
 
 ![Sixteen native Mega Drive frames, from Horizon to Coda](demo/review/Undertow.png)
+
+**[Download the ROM, the video and the soundtrack](https://github.com/antonnilssonhome-ux/undertow/releases/latest)**
 
 ## Follow a frame through the machine
 
