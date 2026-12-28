@@ -140,6 +140,28 @@ The [surface banks](surface.h) stay resident during the change to
 numbers. A direct seek or restart takes the ordinary setup path and
 restores all the same visible patterns from the cartridge.
 
+## Known variance on a Model 3
+
+The hull glides with line scroll and column scroll at the same time. When a
+line moves by a fraction of a column, the VDP has to fill a narrow strip at
+the left edge, and hardware revisions choose its vertical offset in
+different ways. In BlastEm the Model 3 VA1 and VA2 profiles differ from
+Model 1 and Model 2 on two frames of the show. Both frames are in Geometry.
+
+| Region | Frame | Pixels that differ |
+|---|---:|---:|
+| NTSC | 2,336 | 3 |
+| NTSC | 2,597 | 336 |
+| PAL | 1,948 | 3 |
+| PAL | 1,951 | 4 |
+
+Frames count from zero at the first picture. The worst one is the last frame
+of the scene on NTSC, where part of the background in the leftmost 15 pixels
+sits one line higher for a sixtieth of a second. Timing, sound and controls
+are not affected. This is an accepted variance between hardware revisions,
+and the cartridge has no workaround for it. The figures come from an
+emulator and have not been checked on a real console.
+
 ## Checks
 
 Run these commands from the repository root. Replace `geometry` after

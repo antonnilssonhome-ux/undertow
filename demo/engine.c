@@ -219,12 +219,11 @@ static void clean_screen(void)
        The comparison builds fill the rest with zero or a sentinel. */
 #if defined(CLEAR_ALL) || defined(CHECK_RESIDUE)
 #ifdef CHECK_RESIDUE
-    static const u16 residue[2048] = {[0 ... 2047] = 0xed73};
-#endif
-    for (u16 i = 0; i < 12; i++)
-#ifdef CHECK_RESIDUE
-        vram(i<<12,residue,4096);
+    static const u16 residue[512] = {[0 ... 511] = 0xed73};
+    for (u16 i = 0; i < 48; i++)
+        vram(i<<10,residue,1024);
 #else
+    for (u16 i = 0; i < 12; i++)
         vram(i<<12, zeros, 4096);
 #endif
 #endif

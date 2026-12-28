@@ -134,7 +134,7 @@ A main update counts a call that presents a new pose. An intermediate transfer c
 | Daybreak | 768 | 768 | 4,972 | 199 |
 | Coda | 768 | 768 | 5,968 | 204 |
 
-These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 27 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
+These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 26 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
 ## Further reading
 
 [Kabuto's timing observations](https://www.plutiedev.com/mirror/kabuto-hardware-notes) and [Rodrigo Copetti's architecture overview](https://www.copetti.org/writings/consoles/mega-drive-genesis/) cover the hardware behind these effects.
