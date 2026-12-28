@@ -8,6 +8,9 @@ import cv2
 P=384
 V=176
 R=56
+# Cosine of the sun's angle where direct light ends, where the whole tile
+# may use the night palette, and where the last twilight ends.
+DUSK,HANDOVER,DEEP=.14,.085,-.13
 STAR=-.32
 TILT=.28
 SUN=np.array([.78,-.57,.37])
@@ -16,7 +19,9 @@ W,H=336,240
 CX,CY=168,104
 
 DAY=colors("000 013 014 025 036 057 066 275 153 264 465 663 765 776 577 777")
-NIGHT=colors("000 001 002 012 012 013 013 024 102 113 114 214 224 752 225 335")
+# About half of daylight, a little cooler. A night tile then continues a
+# shaded day tile without a step. Entry 13 is different. It lights the cities.
+NIGHT=colors("000 001 012 012 013 013 023 133 122 132 223 322 323 752 224 334")
 GAS=colors("000 001 002 012 113 214 225 236 347 467 677 777 316 535 746 756")
 BAND=colors("000 001 112 223 335 457 666 777 776 764 752 733 623 413 214 103")
 PAL=np.array([DAY,NIGHT,GAS,BAND],np.int32)
@@ -139,6 +144,8 @@ def match(rgb,hole):
     invisible=tiles(hole)
     err=((samples[:,None,:,None,:]-RGB[None,:,None,1:,:])*WEIGHT)**2
     cost=err.sum(-1)
+    # Earth colours of the night side do not belong in the nebula.
+    cost[:,1,:,10:12]=1e9
     bank=(cost.min(-1)*~invisible[:,None,:]).sum(2).argmin(1)
     match=cost[np.arange(len(cost)),bank]
     indices=np.where(invisible,0,1+match.argmin(-1))
@@ -170,6 +177,7 @@ def sampler(world,hole):
     requests=[]
     names=np.zeros((32,64),int)
     dot=(SUN[0]*x+SUN[1]*y+SUN[2]*z)/R
+    night=np.zeros((2*R,2*R),bool)
     texel=0
     errors=[]
     for row in range(0,2*R,8):
@@ -177,7 +185,8 @@ def sampler(world,hole):
             area=np.s_[row:row+8,col:col+8]
             if not skyhole[area].any(): continue
             texel+=1
-            lit=1 if dot[area][skyhole[area]].mean()<-.10 else 0
+            lit=1 if dot[area][skyhole[area]].max()<HANDOVER else 0
+            night[area]=lit
             names[(CY-R+row)//8,(CX-R+col)//8]=texel|(lit<<13)
             for i in range(row,row+8):
                 for j in range(col,col+8,2):
@@ -239,8 +248,13 @@ def sampler(world,hole):
     dist=np.sqrt(np.maximum(0,R**2+lam*(lam+2*R*dot)))
     bands=(lam>0)&(((dist>90)&(dist<118))|((dist>125)&(dist<138)))
     highlight=(x/R-SUN[0]*.63)**2+(y/R-SUN[1]*.63)**2
-    fine=np.array([[0,2],[3,1]])[(y-.5).astype(int)&1,(x-.5).astype(int)&1]
-    mask=np.where((dot<.11+fine*.042)|bands,15,np.where(highlight<.002+fine*.002,14,0))
+    i,j=(y-.5).astype(int)&3,(x-.5).astype(int)&3
+    fine=np.array([[0,2],[3,1]])[i&1,j&1]
+    bayer=(np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])[i,j]-7.5)/16
+    # The shadow ink halves whatever is below it. Day to dusk and dusk to
+    # night both fade by the pixel, on either side of the palette change.
+    day=np.where((dot<DUSK+bayer*.11)|bands,15,np.where(highlight<.002+fine*.002,14,0))
+    mask=np.where(night,np.where(dot<DEEP+bayer*.22,15,0),day)
     mask=np.where(skyhole,mask,0)
     grid=tiles(np.pad(mask,8)).reshape(4,4,4,4,64)
     shade=pack(grid.transpose(0,2,3,1,4))

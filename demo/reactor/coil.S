@@ -36,6 +36,9 @@ rx_notes:
 rx_stamps:
     .incbin "rx_stamps.bin"
     .include "rx_dispatch.inc"
+rx_ranks:
+    .incbin "rx_ranks.bin"
+    .align 2
 rx_polar:
     .incbin "rx_polar.bin"
 rx_rows:
@@ -297,10 +300,10 @@ rx_paint:
     andi.w #0x1f00,d3
     bra.s .Lrx_flat
 .Lrx_reverse:
-    eori.w #8,d3
+    eori.w #32,d3
 .Lrx_arc:
-    andi.w #15,d3
-    lsl.w #8,d3
+    andi.w #60,d3
+    lsl.w #6,d3
     addi.w #RX_ARC,d3
 .Lrx_flat:
     move.w 2*RX_STEP(a2),d1
@@ -351,4 +354,127 @@ rx_paint:
     .error "Reactor kernel stride"
     .endif
     dbra d7,.Lrx_sample
+    rts
+
+/* The star shows its corners, so there the nearest sample must win every
+   cell, whatever its colour. It never crosses itself and one surface is
+   enough. Clear only that one, and repair the two rows of the back wall
+   that the arcs may have crossed. */
+    .globl rx_sweep
+rx_sweep:
+    movem.l d2-d7,-(sp)
+    movea.l 28(sp),a0
+    lea 27*128+64(a0),a0
+    moveq #0,d0
+    moveq #0,d1
+    moveq #0,d2
+    moveq #0,d3
+    moveq #0,d4
+    moveq #0,d5
+    moveq #0,d6
+    moveq #0,d7
+    .rept 27
+      movem.l d0-d7,-(a0)
+      movem.l d0-d7,-(a0)
+      lea -64(a0),a0
+    .endr
+    movem.l d0-d7,-(a0)
+    movem.l d0-d7,-(a0)
+    lea 13*128+64(a0),a0
+    lea rx_field+13*64,a1
+    .rept 2
+      .rept 16
+        move.l (a1)+,(a0)+
+      .endr
+      lea 64(a0),a0
+    .endr
+    movem.l (sp)+,d2-d7
+    rts
+
+/* A second table holds the winning distance of every cell. Its high byte
+   is the age of the picture, counted down, so it never needs clearing. */
+    .globl rx_weave
+rx_weave:
+    movem.l d2-d7/a2-a6,-(sp)
+    movea.l 48(sp),a2
+    move.l 52(sp),d6
+    move.w 58(sp),d2
+    lsl.w #8,d2
+    addi.l #RX_NEAR-256,d6
+    lea rx_polar,a3
+    lea rx_coords,a4
+    lea rx_pairs,a5
+    addq.l #2,a2
+    bsr.s .Lrw_half
+    addq.l #4,a2
+    bsr.s .Lrw_half
+    movem.l (sp)+,d2-d7/a2-a6
+    rts
+.Lrw_half:
+    moveq #RX_COUNT/2-1,d7
+.Lrw_sample:
+    move.w 2(a2),d1
+    sub.w -2(a2),d1
+    lsl.w #4,d1
+    andi.w #8064,d1
+    move.w RX_STEP+2(a2),d3
+    sub.w RX_STEP-2(a2),d3
+    lsr.w #2,d3
+    andi.w #126,d3
+    or.w d3,d1
+    move.w (a3,d1.w),d3
+    moveq #3,d5
+    and.w d3,d5
+    andi.w #0x1f00,d3
+    /* The last block of depths keeps every level on the front surface. */
+    move.w 2*RX_STEP(a2),d1
+    addi.w #5120,d1
+    move.w (a4,d1.w),d0
+    move.w RX_STEP(a2),d1
+    addi.w #1024,d1
+    move.l (a4,d1.w),d4
+    move.w (a2)+,d1
+    add.l (a4,d1.w),d4
+    movea.l d6,a0
+    adda.w d4,a0
+    swap d4
+    add.w d4,d3
+    add.w d3,d3
+    movem.l (a5,d3.w),a1/a6
+    add.w d5,d5
+    move.w (a6,d5.w),d5
+    addq.l #8,a6
+    move.l a6,d3
+    /* The four nearest cells depend only on the place within a cell. */
+    lea rx_ranks,a6
+    adda.w d4,a6
+    .irp addr,-130,-128,-2,0
+      move.b (a6)+,d2
+      move.w (a1)+,d1
+      cmp.w \addr(a0),d2
+      bpl.s 1f
+      move.w d2,\addr(a0)
+      add.w d0,d1
+      move.w d1,\addr-RX_NEAR(a0)
+1:
+    .endr
+    movea.l d3,a6
+    jmp .Lrw_write(pc,d5.w)
+.Lrw_write:
+    .rept RX_NEAR_MAX
+      move.b (a6)+,d2
+      move.w (a1)+,d1
+      adda.w (a1)+,a0
+      cmp.w (a0),d2
+      bpl.s 1f
+      move.w d2,(a0)
+      add.w d0,d1
+      move.w d1,-RX_NEAR(a0)
+1:
+    .endr
+.Lrw_finish:
+    .if (.Lrw_finish-.Lrw_write) != (RX_RANK_STRIDE*RX_NEAR_MAX)
+    .error "Reactor rank stride"
+    .endif
+    dbra d7,.Lrw_sample
     rts

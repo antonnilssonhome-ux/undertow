@@ -11,9 +11,13 @@ typedef struct {
 } Part;
 #include "program.h"
 
-typedef struct { u16 step, lenlo, lenhi, srclo, srcmid, srchi, cmdhi, cmdlo; } Transfer;
+/* boot.s fills in the numbers with MOVEP. It relies on this order and on
+   the first three fields of the list. */
+typedef struct { u16 step, lenhi, lenlo, srchi, srcmid, srclo, cmdhi, cmdlo; } Transfer;
 typedef struct {
-    u16 count, bytes, nregs, regs[16];
+    u16 count, bytes;
+    Transfer *next;
+    u16 nregs, regs[16];
     const void *scan;
     Transfer dma[48];
 } Batch;
@@ -40,8 +44,12 @@ static volatile u16 seek, seek_to, playing, pal_sub;
 static Batch lists[2];
 static Batch *const sides[2] = {lists,lists+1};
 static u16 writing, setup, enable_hint, final_t;
-static volatile u16 pending, deadline, reveal, finish;
-static u16 prime, first_ink[64];
+volatile u16 pending;
+static volatile u16 deadline, reveal, finish;
+u16 prime;
+static u16 first_ink[64];
+static const u16 closed[2] = {48,0};
+const void *outgoing;
 extern u16 hint_vector[24];
 extern void null_irq(void);
 extern void send_dma(const Transfer *packets, u16 count);
@@ -70,13 +78,13 @@ static void push(u16 mode, u16 dst, const void *from, u16 bytes, u16 step)
         p->cmdhi = ((mode == 1) ? 0xc000 : 0x4000) | (dst & 0x3fff);
         p->cmdlo = ((mode == 2) ? 0x90 : 0x80) | (dst >> 14);
         if (setup) send_dma(p, 1);
-        else { q->count++; q->bytes += len; }
+        else { q->count++; q->bytes += len; q->next = p+1; }
         bytes -= len;
         if (bytes) { dst += words*step; addr += len; }
     }
 }
-void vram(u16 dst, const void *src, u16 n) { push(0,dst,src,n,2); }
-void vram_step(u16 dst, const void *src, u16 n, u16 step) { push(0,dst,src,n,step); }
+void vram_any(u16 dst, const void *src, u16 n) { push(0,dst,src,n,2); }
+void vram_step_any(u16 dst, const void *src, u16 n, u16 step) { push(0,dst,src,n,step); }
 void vram_clear_step(u16 dst, u16 n, u16 step)
 {
     while (n) {
@@ -87,7 +95,7 @@ void vram_clear_step(u16 dst, u16 n, u16 step)
     }
 }
 void vram_clear(u16 dst, u16 n) { vram_clear_step(dst,n,2); }
-void cram(u16 dst, const void *src, u16 n)
+void cram_any(u16 dst, const void *src, u16 n)
 {
     /* A palette write can leak a dot even while the screen is off.
        Merge all setup and first-pose changes in RAM. Publish the
@@ -97,7 +105,7 @@ void cram(u16 dst, const void *src, u16 n)
         memcpy(first_ink+(dst>>1),src,n);
     } else push(1,dst,src,n,2);
 }
-void vsram(u16 dst, const void *src, u16 n) { push(2,dst,src,n,2); }
+void vsram_any(u16 dst, const void *src, u16 n) { push(2,dst,src,n,2); }
 void reg(u16 index, u16 value)
 {
     u16 cmd = 0x8000 | (index << 8) | (u8)value;
@@ -131,7 +139,9 @@ static void post(u16 due, u16 final)
     writing ^= 1;
     Batch *q = sides[writing];
     q->count = q->nregs = q->bytes = 0;
+    q->next = q->dma;
     q->scan = 0;
+    outgoing = setup ? (const void *)closed : q;
 }
 void slice_async(void) { post((u16)vtimer+1, 0); }
 void slice(void) { slice_async(); wait_batch(); }
@@ -195,6 +205,7 @@ static void clean_screen(void)
         0x81,0x3d,0,2,1,0,0,0,0,0,0,0
     };
     setup = 1;
+    outgoing = closed;
     enable_hint = 0;
     set_hint(0);
     scan_data = 0;
@@ -237,6 +248,17 @@ void run_show(void)
     is_pal = (*(volatile u8 *)0xa10001 & 0x40) != 0;
     riff_length = is_pal ? 160 : 192;
     song = 0;
+    for (u16 i = 0; i < 2; i++) {
+        Transfer *p = lists[i].dma;
+        lists[i].next = p;
+        for (u16 k = 0; k < 48; k++, p++) {
+            p->lenhi = 0x9400;
+            p->lenlo = 0x9300;
+            p->srchi = 0x9700;
+            p->srcmid = 0x9600;
+            p->srclo = 0x9500;
+        }
+    }
     music_init();
     clean_screen();
     __asm__ volatile ("move.w #0x2300,%%sr" ::: "memory");
@@ -262,6 +284,7 @@ void run_show(void)
         } else {
             part->init();
             setup = 0;
+            outgoing = sides[writing];
         }
         part->draw(0);
         if (!joined) {

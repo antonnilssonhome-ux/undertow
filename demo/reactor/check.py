@@ -24,6 +24,7 @@ ROWS=COORD+3*(gen.COUNT+4)
 NOTES=ROWS+3*5+2
 TICK=NOTES+5*5
 SAT=TICK+3
+STAR=SAT+29*4+1
 HALF=gen.COUNT//2
 SAMPLES=np.r_[1:HALF+1,HALF+3:gen.COUNT+3]
 ANGLE=np.arange(gen.COUNT)*math.tau/gen.COUNT
@@ -78,10 +79,10 @@ def project(t,ram):
 
 
 @lru_cache(None)
-def strokes(direction,x,y,band):
+def strokes(direction,x,y,band,lengths=gen.LENGTHS):
     core,extra=gen.stamp(direction,x,y)
     cells=list(zip(core,(-130,-128,-2,0)))
-    cells.extend((word,addr) for s,word,addr in extra if s<gen.LENGTHS[band])
+    cells.extend((word,addr) for s,word,addr in extra if s<lengths[band])
     return [(word,((addr+64)%128-64)//2,(addr+64)//128) for word,addr in cells]
 
 
@@ -90,6 +91,11 @@ def verify_map(t,ram,assets):
     field,wire,opening=assets
     result=np.zeros((28,64),dtype=np.int32)
     result[:,32:]=field
+    # One surface sorted by name word, then one sorted by distance.
+    single=t>=744 or ram[STAR]>0
+    star=ram[STAR]==2
+    assert not ram[STAR] or t//192==2,("star flag",t)
+    nearest=np.full((28,32),1000)
     path=points.reshape(2 if (t//192)&1 else 1,-1,3)
     outward=(2*path-np.roll(path,1,1)-np.roll(path,-1,1)).reshape(-1,3)
     if t>=576:
@@ -100,7 +106,7 @@ def verify_map(t,ram,assets):
         angle=round(math.atan2(-u,v)*gen.BINS/math.pi)%gen.BINS
         if speed<4:
             angle=gen.BINS
-        elif speed<8.6:
+        elif speed<8.6 and not star:
             axis=int(abs(u)>abs(v))
             turn=outward[i,axis]
             if abs(turn)>=2:
@@ -111,16 +117,24 @@ def verify_map(t,ram,assets):
                 angle=gen.BINS+3+round(a*8/math.pi)%16
         if 600<=t<744 and abs(u)<=gen.FOLD_SPEED:
             angle=gen.BINS+1+int(x>=128)
-        depth=0 if z>=0 or t>=744 else 32
+        depth=0 if z>=0 or single else 32
         level=1+int(z>=-30)+int(z>=30)
         if (t//192)&1 and t<744:
             level=1+int(z>=-42) if i<HALF else 3
-        for word,dx,dy in strokes(angle,x&7,y&7,band):
+        lengths=gen.STAR_LENGTHS if star else gen.LENGTHS
+        for word,dx,dy in strokes(angle,x&7,y&7,band,lengths):
             col=(x+4)//8+dx
             row=(y+4)//8+dy-2
             assert 0<=col<32 and -8<=row<36,("surface overrun",t,i,col,row)
             if 0<=row<28:
                 code=(word+32768+8192*level)&65535
+                if star:
+                    # The first of the nearest samples keeps the cell.
+                    reach=round(math.hypot(col*8+4-x,(row+2)*8+4-y))
+                    if reach<nearest[row,col]:
+                        nearest[row,col]=reach
+                        result[row,col]=code
+                    continue
                 result[row,col+depth]=max(code,result[row,col+depth])
     for side in range(2):
         note=NOTES+5*(1+2*side)
@@ -172,7 +186,7 @@ def main():
     controls=pad_script("genesis_plus_gx",args.pad)
     first=emu.syms["work"]//2
     previous=-1
-    frames=lamps=pixels=0
+    frames=lamps=pixels=stars=0
     try:
         for _ in range(830):
             emu.hold(controls.get(emu.get("presents"),[]))
@@ -183,13 +197,14 @@ def main():
                 continue
             assert emu.get("scene_start")==9216,"Build with --only reactor"
             assert not emu.get("missed") and not emu.get("errors") and not emu.get("fault"),previous
-            ram=emu._words[first:first+SAT+29*4]
+            ram=emu._words[first:first+STAR+1]
             t=int(ram[TICK])
             if t==previous:
                 continue
             assert previous<t<=previous+(2 if args.pal else 1),(previous,t)
             assert np.array_equal(ram[NOTES+4:TICK:5],flight[t]),("charge phase",t)
             verify_map(t,ram,assets)
+            stars+=int(ram[STAR]==2)
             n,w=verify_sprites(t,ram,tiles)
             lamps=max(lamps,n)
             pixels=max(pixels,w)
@@ -200,6 +215,7 @@ def main():
         emu.quit()
         emu.session.cleanup()
     print(f"Matched {frames} complete maps and projections through tick {previous}.")
+    print(f"The nearest sample kept every cell in {stars} of them.")
     print(f"Scanline maxima of {lamps} sprites and {pixels} sprite pixels.")
 
 

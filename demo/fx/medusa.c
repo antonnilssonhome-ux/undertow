@@ -9,6 +9,7 @@ typedef struct {
     u8 stream[];
 } Film;
 extern const Film film_data;
+extern const u16 closeup_ink[64];
 extern void film_detail(const u16 *codes, void *tile, u16 count);
 extern void film_map(const u16 *codes, u16 *out, u16 bank, const u16 *literal);
 
@@ -28,6 +29,7 @@ typedef struct {
     u16 map[28][64];
     u16 bank;
     u16 pressure;
+    u16 near;
     Sprite dust[36];
     u16 pal[9][64];
     s16 ripple[12][288];
@@ -69,6 +71,7 @@ void medusa_init(void)
 #endif
     F.bank = 0;
     F.pressure=0;
+    F.near=0;
     period = 2;
 }
 
@@ -126,6 +129,7 @@ void medusa_join(void)
     vsram(0,flat,4);
     F.bank=256;
     F.pressure=0;
+    F.near=0;
     F.other=0;
 #if LINK_BLOOM
     F.stage=0;
@@ -147,7 +151,7 @@ static void bubble(Sprite *s,u16 j,u16 i,u16 t,u16 a)
     u16 q=t>>1;
     s16 y = 235-(u8)(i*83+q+(i&1 ? t : q>>1));
     s16 x = 5+((i*179+41)&255)+(wave(t+i*29)>>4)+(i&3)*16;
-    spr(s,j,x,y,1480+a+HI+(i&2 ? P0 : P3),0);
+    spr(s,j,x,y,1480+a+HI+(F.near ? P1 : i&2 ? P0 : P3),0);
 }
 
 static void drift(u16 t)
@@ -297,6 +301,13 @@ void medusa_draw(u16 t)
     p += total*3;
     film_map(p, F.map[0], 1024+bank,p+command_words);
     vram(PLANE_B, F.map, sizeof F.map);
+    /* The middle shot has its own inks. They change with the name table,
+       in the same blank as the cut. */
+    u16 near=(u16)(n-96)<96;
+    if (near!=F.near) {
+        F.near=near;
+        cram(0,near ? closeup_ink : film_data.palette,128);
+    }
     drift(t);
 #if LINK_MEDUSA
     if (F.other<28) background();

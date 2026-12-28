@@ -20,6 +20,11 @@ filament_lut:
     .incbin FILM
 #endif
 
+    .balign 2
+    .globl closeup_ink
+closeup_ink:
+    .incbin "demo/assets/closeup.pal"
+
 #if LINK_BLOOM
     .section .text.filament,"ax"
     .globl film_strip

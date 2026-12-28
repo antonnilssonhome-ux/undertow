@@ -31,6 +31,10 @@ extern const u8 ray_sun[],ray_tide[];
 #define MOTES 24
 #define TRACKS 4
 #define ECHO_START (LAMPS+MOTES+TRACKS)
+#define GLIDE_END 1062
+/* Faces that may wait for the next pose, and the line that decides it. */
+#define LAST_FACES 16
+#define LAST_LINE 136
 #define LIGHT 0xe000
 #define DIM   0x6000
 
@@ -54,12 +58,13 @@ typedef struct {
 typedef struct {
     u16 lines[320];
     u16 v,shaft[40];
-    Sprite motes[MOTES+TRACKS];
+    Sprite lamp[LAMPS],motes[MOTES+TRACKS];
 } Water;
 
 typedef struct {
     Drawing page[2];
-    Point pts[GEO_POINT_COUNT+LINKS];
+    Point pose[2][GEO_POINT_COUNT+LINKS];
+    Point *pts;
     Point tail[LINKS];
     s16 space[3*(GEO_POINT_COUNT+LINKS)+8];
     Vec hinge[9];
@@ -67,7 +72,7 @@ typedef struct {
     u32 *rows[224];
     Triangle tris[GEO_FACE_COUNT];
     u16 ready,ascend,sky_rows,surfaced;
-    u16 landing,tail_phase,arrival;
+    u16 landing,tail_phase,arrival,tide;
 #if LINK_MAELSTROM
     Sprite hull[32];
     u16 departed;
@@ -76,22 +81,35 @@ typedef struct {
     Edge visible;
     View view;
     const u32 *shades[32];
+    /* Whole pixels towards the next pose, for one and two thirds. */
+    u16 gliding,columns,lean_from,lean_size;
+    s16 runs[4];
+    Triangle *rest,*stop;
+    s16 band[14][2],column[2][20];
+    u16 lean[2][224];
 } Stage;
 
 #define arena (*(Stage *)work)
 _Static_assert(sizeof(Stage) <= sizeof(work), "geometry work area");
 _Static_assert(sizeof(Triangle)==18, "span.S structure");
 extern Triangle *ray_gather(const Point *points, const Face *faces, Triangle *out,
-                            Bounds *bounds, const u32 **shades, u16 count);
+                            Bounds *bounds, const u32 **shades, const s16 *runs);
 extern void ray_paint(const Triangle *begin, const Triangle *end, u32 **lines);
 extern s16 ray_layout(const Bounds *b,u16 *map,u32 *pat,u32 **rows,u16 base,u16 limit,
                       void *prior_end,s16 prior_rows);
 extern void ray_clear(void *end, u16 tiles);
 extern void ray_scroll(u16 *to, u16 pan, u16 horizon, u16 tick);
 extern void ray_motes(Sprite *dst,u16 tick,u16 cut);
+extern void ray_motes_pair(const Sprite *before,Sprite *between,Sprite *dst,u16 tick,u16 cut,u16 gap);
 extern void ray_mirror(u16 *map);
 extern void ray_charge(Sprite *dst,u16 tick);
 extern void ray_ocean(u16 *lines,u16 pan,u16 tick);
+extern void ray_glide(const Point *was,const Point *now,s16 (*band)[2],s16 (*column)[20]);
+extern void ray_lean(u16 *end0,u16 *end1,const s16 (*end)[2],u16 bands);
+extern void ray_lights(const Sprite *was,const Sprite *now,Sprite *near,Sprite *far,
+                       const s16 (*band)[2],const s16 *column,u16 links);
+extern void ray_lift_plane(u16 *shaft,const s16 *column);
+extern void ray_columns(u16 *shaft,const s16 *column,u16 v);
 extern void ray_project(const View *view,const Vec *hinges,const Point *offsets,
                         Point *projected,s16 *space,const u16 *scale);
 extern const u8 ray_city[];
@@ -154,7 +172,7 @@ static const Mark cruise[] = {
     { 839, 168,-101, 152, 123,386},
     { 985,  89, -43, 175, 114,296},
     {1056,  54,   0, 162, 107,255},
-    {1093,  82,  25, 143, 104,264},
+    {1093, 82,  25, 143, 104,274},
     {1128, 118,  76, 158, 111,332},
     {1230, 138,  98, 183, 117,386},
     {1400, 114,  68, 168, 111,362},
@@ -269,7 +287,12 @@ static void camera(View *v, u16 t)
 
 static void transform(u16 t)
 {
-    static const s16 bend[] = {75,139,185,249};
+    /* How far each hinge bends out, up and back. */
+    static const struct { u16 lag; s16 x,y,z; } bend[] = {
+#define BEND(k) {k>>2,(17*k+128)>>8,(52*k+128)>>8,(10*k+128)>>8}
+        BEND(75),BEND(139),BEND(185),BEND(249)
+#undef BEND
+    };
     View *v=&arena.view;
     camera(v,t);
     Vec *b=arena.hinge;
@@ -278,12 +301,12 @@ static void transform(u16 t)
     for (s16 side=-1;side<=1;side+=2) {
         u16 sweep=phase+side*16;
         for (u16 i=0; i<4; i++) {
-            s16 k=bend[i], a=sweep-(k>>2);
+            s16 a=sweep-bend[i].lag;
             s16 s=wave(a);
             b++;
-            b->x=-2*side*q(q(17,k),q(s,s));
-            b->y=2*q(q(52,k),s);
-            b->z=-2*q(q(10,k),wave(a+12));
+            b->x=-2*side*q(bend[i].x,q(s,s));
+            b->y=2*q(bend[i].y,s);
+            b->z=-2*q(bend[i].z,wave(a+12));
         }
     }
     TRACE(ray_cam,CLOCK);
@@ -476,7 +499,35 @@ static void level_horizon(u16 *line,u16 t)
     for (u16 i=128;i<224;i++) line[i]=984+settle(line[i]-984,phase);
 }
 
+static const s16 ray_still[40];
 static const s16 depth[10]={14,14,9,9,7,5,4,3,2,1};
+
+/* Is C to the right of the line from A to B? */
+static inline s32 side(const Point *a,const Point *b,const Point *c)
+{
+    return mul(b->x-a->x,c->y-a->y)-mul(b->y-a->y,c->x-a->x);
+}
+
+/* One face behind each shoulder is covered by its two neighbours unless
+   the corner between them stands out. List the faces without it. */
+static const s16 *faces(void)
+{
+    const Point *p=arena.pts;
+    s16 *run=arena.runs,n=-1;
+    if(side(p+GEO_L_MID,p+GEO_L_TAPE,p+GEO_L_ELBOW)<0 &&
+       side(p+GEO_L_TAPE,p+GEO_L_TRAIL,p+GEO_L_ELBOW)<0) {
+        *run++=GEO_L_SPARE-1;
+        n=-GEO_L_SPARE-2;
+    }
+    if(side(p+GEO_R_MID,p+GEO_R_TAPE,p+GEO_R_ELBOW)>0 &&
+       side(p+GEO_R_TAPE,p+GEO_R_TRAIL,p+GEO_R_ELBOW)>0) {
+        *run++=GEO_R_SPARE+n;
+        n=-GEO_R_SPARE-2;
+    }
+    *run++=GEO_FACE_COUNT+n;
+    *run=-1;
+    return arena.runs;
+}
 
 /* The pilot hears the bend before the next polygon redraw. Tint just
    the metal on every field. The other three banks retain the beat. */
@@ -493,7 +544,31 @@ static void illuminate(const u16 *ink,u16 t)
     } else cram(0,ink,128);
 }
 
-static void breach(Water *w, u16 t,u16 shade,u16 light,u16 scroll)
+/* Plane A holds nothing but the hull, so its columns are free to move. */
+static inline const s16 *columns(u16 block)
+{
+    return block<2?arena.column[block]:ray_still;
+}
+
+/* Both poses are known before the first refresh of a new one. Prepare the
+   two pictures between them. */
+static void glide(u16 page)
+{
+    const Drawing *p=&arena.page[page^1];
+    ray_glide(arena.pose[arena.pts==arena.pose[0]],arena.pts,arena.band,arena.column);
+    /* Two spare lines of cells on either side, in whole bands. */
+    s16 from=(p->lo-1)>>1,to=(p->hi+2)>>1,end=arena.columns?14:8;
+    if(from<0) from=0;
+    if(to>end) to=end;
+    if(from>=to) from=to-1;
+    arena.lean_from=from<<4;
+    arena.lean_size=(to-from)<<5;
+    ray_lean(arena.lean[0]+(to<<4),arena.lean[1]+(to<<4),arena.band+to,to-from);
+    ray_lights(p->lamp,arena.page[page].lamp,arena.water[0].lamp,arena.water[1].lamp,
+               arena.band,arena.columns?arena.column[0]:ray_still,LINKS+1);
+}
+
+static void breach(Water *w, u16 t,u16 shade,u16 light,u16 scroll,u16 block)
 {
     u16 g=t<96?third(t>>2):t<336?8:t<384?8+third((t-336)>>1):t<416?16+(t-384)/4:24;
     if(t>=704) {
@@ -511,6 +586,7 @@ static void breach(Water *w, u16 t,u16 shade,u16 light,u16 scroll)
             w->shaft[38-k*2]=0;
             w->shaft[39-k*2]=z;
         }
+        if(arena.columns) ray_lift_plane(w->shaft,columns(block));
         vsram(0,w->shaft,80);
         ray_charge(w->motes,t);
     } else {
@@ -562,6 +638,7 @@ static void breach(Water *w, u16 t,u16 shade,u16 light,u16 scroll)
 static void surface_prime(void)
 {
     u16 k=arena.arrival-1;
+    if(!k) vram_clear(0xce00,512);
     if(k<43) {
         u16 offset=k<<9;
         vram(512*32+offset,ray_sun+offset,k==42?256:512);
@@ -570,7 +647,7 @@ static void surface_prime(void)
         vram(1192*32+offset,ray_tide+offset,k==48?256:512);
     } else {
         static const u16 base[]={1392,1456,1488,1648,1777};
-        vram(base[k-49]*32,ray_tide+88*32+((k-49)<<9),k==53?480:512);
+        if(k!=49 && k!=52) vram(base[k-49]*32,ray_tide+88*32+((k-49)<<9),k==53?480:512);
     }
     arena.arrival=k==53?0:k+2;
 }
@@ -606,7 +683,7 @@ static void crossing(void)
 /* Two moving highlights follow the *visible* articulations even while
    the other hull is being built. At the surface, follow the real wave
    offset of the line where each reflected highlight lands. */
-static void current(Water *w,u16 t)
+static void current(Water *w,u16 t,u16 k3)
 {
     Sprite *s=w->motes+MOTES;
     s[-1].link=(s[-1].link&0xf00)|(LAMPS+MOTES);
@@ -619,6 +696,11 @@ static void current(Water *w,u16 t)
         s16 f=p-(k<<8);
         s16 x=a[0].x+q(a[1].x-a[0].x,f);
         s16 y=a[0].y+q(a[1].y-a[0].y,f);
+        if(k3<2) {
+            u16 row=y>>4,col=x>>4;
+            if(row<14) x+=arena.band[row][k3];
+            if(arena.columns && col<20) y-=arena.column[k3][col];
+        }
         s[j].x=x+116;
         s[j].y=y+124;
         s[j].tile=LIGHT|(j?LAMP_SUN:LAMP_FLARE);
@@ -671,11 +753,29 @@ static void release_plane(Drawing *p)
 }
 #endif
 
+/* Paint the faces that the last pose had no time for. */
+static void finish_hull(void)
+{
+    if(arena.rest!=arena.stop) {
+        ray_paint(arena.rest,arena.stop,arena.rows);
+        arena.rest=arena.stop;
+    }
+}
+
+/* The snow races by in the middle of the scene. */
+static inline u16 snow(u16 t)
+{
+    return t<384?t:t<768?3*t-768:t+768;
+}
+
 static void upload(u16 page, u16 block,u16 t)
 {
     const Drawing *p=&arena.page[page];
-    const u16 offset=block==0?0:block==1?1024:5376;
-    u16 limit=block==0?1024:4352;
+    /* The first of the three also carries the map, and the reflection
+       above the sea needs twice as many rows. */
+    const u16 first=arena.ascend?1024:1536;
+    const u16 offset=block==0?0:block==1?first:first+3456;
+    u16 limit=block==0?first:block==1?3456:5248;
     if (!block && p->rows
 #if LINK_MAELSTROM
         && !arena.departed
@@ -718,7 +818,16 @@ static void upload(u16 page, u16 block,u16 t)
     /* Keep the backdrop fully black until the first visible VBlank. */
     u16 light=t || block==2;
     if(arena.ascend) {
-        breach(w,t,shade,light,scroll);
+        breach(w,t,shade,light,scroll,block);
+        /* The last sea patterns live below the two maps of the hull. Bring
+           them in once its columns are still, just before the surface. */
+        if(arena.tide && !arena.columns && t>=300) {
+            if(block==1) vram(1392*32,ray_tide+88*32,512);
+            if(block==2) {
+                vram(1648*32,ray_tide+88*32+3*512,512);
+                arena.tide=0;
+            }
+        }
 #if LINK_ASCENT
         if(arena.arrival && block==1) surface_prime();
 #endif
@@ -733,15 +842,39 @@ static void upload(u16 page, u16 block,u16 t)
             w->v=10+((drift+32)>>6);
             ray_scroll(w->lines,1024-96-16+q(35,drift),w->v,t);
             vram_step(HSCROLL+2,w->lines,448,4);
-            vsram(2,&w->v,2);
+            if(arena.columns) {
+                ray_columns(w->shaft,columns(block),w->v);
+                /* Some consoles take the leftmost strip from the AND of
+                   the last pair. Give them the city's own offset. */
+                w->shaft[38]=-1;
+                vsram(0,w->shaft,80);
+                if(t<9) reg(11,7);
+            } else {
+                if(arena.surfaced==0 && t>=GLIDE_END && t<GLIDE_END+6) { reg(11,3); vsram(0,ray_still,2); }
+                vsram(2,&w->v,2);
+            }
         }
         u16 g=t<320?0:t<384?((t-320)>>3):t<704?8:t<768?8+((t-704)>>3):16;
         if(light) illuminate(ray_grades[g*4+shade],t);
-        u16 clock=t<384?t:t<768?3*t-768:t+768;
-        ray_motes(w->motes,clock,t>=384 && t<768?406:512);
+        /* The second update of a pose also prepares the third. */
+        u16 clock=snow(t),show=t+(arena.gliding && block==1);
+        u16 cut=show>=384 && show<768?406:512;
+        if(arena.gliding && block) {
+            if(block==1) {
+                u16 last=snow(t+1);
+                ray_motes_pair(arena.water[0].motes,w->motes,arena.water[2].motes,
+                               last,cut,last-snow(t-1));
+            }
+        } else ray_motes(w->motes,clock,cut);
     }
-    current(w,t);
-    vram(sat+LAMPS*8,w->motes,sizeof(w->motes));
+    current(w,t,arena.gliding?block:2);
+    if(arena.gliding && block<2) vram(sat,w->lamp,sizeof(w->lamp)+sizeof(w->motes));
+    else vram(sat+LAMPS*8,w->motes,sizeof(w->motes));
+    if(arena.gliding) {
+        u16 to=scroll+arena.lean_from*4;
+        if(block<2) vram_step(to,arena.lean[block]+arena.lean_from,arena.lean_size,4);
+        else vram_clear_step(to,arena.lean_size,4);
+    }
 #if LINK_DAYBREAK
     /* SAT link and Y mirrors update at the old register address during
        this blank. Give them the same contents as the incoming table. */
@@ -761,6 +894,9 @@ static void reset_state(u16 ascend)
     arena.ascend=ascend;
     arena.sky_rows=0;
     arena.ready=arena.surfaced=0;
+    arena.pts=arena.pose[0];
+    arena.rest=arena.stop=0;
+    arena.tide=ascend;
     arena.landing=arena.tail_phase=arena.arrival=0;
     arena.page[0].count=0;
     arena.page[0].base=1;
@@ -786,11 +922,18 @@ static void start(u16 ascend)
         vram(0xf800,ray_lift+63*32,64*32);
         vram(512*32,ray_sun,680*32);
         surface_tiles(ray_tide);
+        vram_clear(0xae00,512);
+        vram_clear(0xce00,512);
         vram(PLANE_B,ray_lift+LIFT_MAP,4096);
     } else {
         vram(609*32,ray_city,671*32);
-        vram(0xae00,ray_city+671*32,144*32);
-        vram(0xce00,ray_city+815*32,16*32);
+        vram_clear(0xae00,128);
+        vram_clear(0xaf80,128);
+        vram(1396*32,ray_city+671*32,8*32);
+        vram(1408*32,ray_city+679*32,128*32);
+        vram(1652*32,ray_city+807*32,8*32);
+        vram(1940*32,ray_city+815*32,12*32);
+        vram(1980*32,ray_city+827*32,4*32);
         vram(PLANE_B,ray_city+831*32,4096);
         vram(0xf800,ray_sprites+4096,2048);
     }
@@ -816,7 +959,7 @@ static void prepaint(u16 ascend,u16 step)
     }
     if(step==(ascend?1:2))
         arena.ready=ray_gather(arena.pts,shell,arena.tris,arena.extent,
-                               arena.shades,GEO_FACE_COUNT)-arena.tris;
+                               arena.shades,faces())-arena.tris;
     if(step==2) {
         allocate(1,3);
         /* The second pass starts closer to the camera. Split the spans
@@ -849,10 +992,12 @@ void geometry_join(void)
 
 void geometry_draw(u16 t)
 {
+    u16 began=vtimer;
 #if LINK_MAELSTROM
     if (!arena.ascend) {
         if (!t) maelstrom_prepare();
         if (period==1) {
+            finish_hull();
             upload(arena.ready,1,t);
             return;
         }
@@ -862,6 +1007,9 @@ void geometry_draw(u16 t)
     TRACE(ray_start,CLOCK);
     TRACE(ray_t,t);
     u16 p=arena.ready;
+    arena.columns=t>=6 && t<(arena.ascend?381:GLIDE_END);
+    arena.gliding=arena.columns || (arena.ascend && t>=423 && t<693);
+    if(arena.gliding) glide(p);
 #if LINK_GEOMETRY
     if (!arena.ascend && !t && p) {
         first_pose(1);
@@ -872,19 +1020,55 @@ void geometry_draw(u16 t)
 #endif
     upload(p,0,t?t-2:0);
     slice_async();
+    /* The batch leaves in the next blank, well after this is done. */
+    finish_hull();
+    arena.pts=arena.pose[arena.pts==arena.pose[0]];
     transform(t+3);
     TRACE(ray_shape,CLOCK);
+    /* The second update needs nothing from the new pose. Send it at the
+       first stop after the blank that took the one before. */
+    u16 sent=0;
+    if(!pending) {
+        upload(p,1,t?t-1:0);
+        slice_async();
+        sent=1;
+    }
     rig(t+3,p^1,pulse(t+3));
     TRACE(ray_spans,0);
-    Triangle *end=ray_gather(arena.pts,shell,arena.tris,arena.extent,arena.shades,GEO_FACE_COUNT);
+    Triangle *end=ray_gather(arena.pts,shell,arena.tris,arena.extent,arena.shades,faces());
     TRACE(ray_prims,end-arena.tris);
     TRACE(ray_setup,CLOCK);
+    if(!sent && !pending) {
+        upload(p,1,t?t-1:0);
+        slice_async();
+        sent=1;
+    }
     allocate(p^1,t+3);
     TRACE(ray_draw,CLOCK);
-    upload(p,1,t?t-1:0);
-    slice_async();
+    if(!sent) {
+        upload(p,1,t?t-1:0);
+        slice_async();
+    }
     TRACE(ray_before,CLOCK);
-    if (arena.page[p^1].count) ray_paint(arena.tris,end,arena.rows);
+    if (arena.page[p^1].count) {
+        /* Paint the last faces only while there is time for the final
+           upload. This picture is not due for another three refreshes. */
+        Triangle *part=end-LAST_FACES;
+        if(part<arena.tris) part=arena.tris;
+        ray_paint(arena.tris,part,arena.rows);
+        while(part<end) {
+            u16 late=(u16)vtimer-began, line=VLINE;
+            if(t && (late>2 || (late==2 && line>=LAST_LINE && line<224))) {
+                arena.rest=part;
+                arena.stop=end;
+                break;
+            }
+            Triangle *next=part+4;
+            if(next>end) next=end;
+            ray_paint(part,next,arena.rows);
+            part=next;
+        }
+    }
     if(!t) {
         /* The first, distant pose fits in a single blank. Let it appear
            with the opening note while the three-way pipeline fills. */
@@ -912,6 +1096,8 @@ void ascent_prime(u16 step)
     }
 }
 
+/* Four short setup steps. Compiling them for size frees two kilobytes. */
+__attribute__((optimize("Os")))
 void ascent_open(u16 step,u16 t,const u16 *panel)
 {
     prepaint(1,step);
@@ -1003,6 +1189,7 @@ void ascent_draw(u16 t)
         /* Present the final projected hull a piece at a time. Remaining
            fields still have independent glints, reflections and scroll. */
         u16 k=arena.tail_phase++;
+        finish_hull();
         upload(arena.ready,k>2?1:k,t);
         return;
     }

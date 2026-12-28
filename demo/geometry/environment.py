@@ -468,10 +468,16 @@ def sprite_sheet(out,write):
     return offsets
 
 
+# First tile, first pattern in ray_city.bin and how many.
+CITY_SLOTS=((609,0,671),(1396,671,8),(1408,679,128),(1652,807,8),(1940,815,12),(1980,827,4))
+
+
 def emit(out,write):
-    # Each foreground map is 28 rows. Its remaining four rows are never
-    # fetched, so use those cells too. D000 and F800 are for sprite art.
-    slots=list(range(609,1280))+list(range(1392,1536))+list(range(1648,1664))
+    # Each foreground map is 28 rows. The columns of the hull can slide a
+    # few lines up or down, so the next row and the last one stay empty.
+    # The two between them are never fetched. Use those cells too, and the
+    # gaps behind the sprite and line tables. D000 and F800 are for sprite art.
+    slots=[tile for first,_,n in CITY_SLOTS for tile in range(first,first+n)]
     write(out/"ray_city.bin",texture(city(),slots))
     t=np.arange(512)
     wave1=np.round(np.sin(t*math.tau/64)+0.4*np.sin(t*math.tau/32))

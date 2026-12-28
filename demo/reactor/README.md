@@ -80,6 +80,25 @@ Each stencil stores signed distances between successive cells. One
 ADDA.W moves the map pointer to the next comparison, giving both the
 test and the conditional write a simple indirect address.
 
+### Closing the corners of the star
+
+The five tips of the iris turn so sharply that the name word picked the
+wrong stroke there. A brighter depth band could cover a nearer sample,
+or a tip could fall into the other plane, and the corner stayed open.
+
+The iris never crosses itself in its normal movement. It can therefore
+use A alone, and in each cell the nearest of the 56 samples wins.
+A second table in RAM holds the winning distance. Its high byte is
+the age of the picture. Older entries always lose, so nothing has to
+clear the table between pictures. One row is refreshed per field to keep
+the ages within range. Mirrored strokes share their lists of distances,
+which keeps them to a few kilobytes.
+
+B stays unchanged behind the star, apart from the two rows with electric
+arcs. Clearing one surface instead of two pays for the second table.
+When the controller tilts the star far enough for it to cross itself,
+the renderer goes back to two surfaces and the name word.
+
 ### Following the bends
 
 When a part of the tube points towards the viewer its projected length

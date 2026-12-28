@@ -15,6 +15,12 @@ RANGE=RADIUS+3
 LENGTHS=(8,10.5,12,15)
 SPEED_BINS=(9,16,22)
 FOLD_SPEED=2
+RANK_STRIDE=18
+# The star keeps the nearest sample in every cell. Its strokes need less
+# overlap than those that are sorted by the name word alone.
+STAR_LENGTHS=(9,10,11,13)
+# From the name table to the table of distances in reactor.c.
+NEAR=6318
 
 
 def write(path,data):
@@ -168,10 +174,19 @@ def stamp(a,x,y):
     return [core[k] for k in (-130,-128,-2,0)],sorted(cells)
 
 
+def reach(offset,x,y):
+    """Whole pixels from the sample to the centre of a cell."""
+    if x>=4: x-=8
+    if y>=4: y-=8
+    i,j=(offset+64)%128-64,(offset+64)//128
+    return round(math.hypot(i*4+4-x,j*8+4-y))
+
+
 def kernels(out):
     stride=12
     pointers=[]
     stream=bytearray()
+    ranked=[]
     max_count=0
     for a in range(BINS+3+16):
         for y in range(8):
@@ -180,6 +195,9 @@ def kernels(out):
                 core,cells=stamp(a,x,y)
                 max_count=max(len(cells),max_count)
                 counts=[sum(s<l for s,k,t in cells) for l in LENGTHS]
+                if a<=BINS:
+                    near=[sum(s<l for s,k,t in cells) for l in STAR_LENGTHS]
+                    ranked.append((near,bytes(reach(o,x,y) for s,k,o in cells[:near[-1]])))
                 stream+=struct.pack(">4h",*(-stride*c for c in counts))
                 stream+=struct.pack(">4H",*core)
                 previous=0
@@ -206,18 +224,36 @@ def kernels(out):
             packed=angle*256+sum(speed>=m for m in SPEED_BINS)
             if 4<=speed<8.6:
                 # D3 holds both the straight stroke and a short arc.
-                # Orient its normal toward the positive dominant axis.
+                # Orient its normal toward the positive dominant axis. The
+                # two bits below it still give the shortest straight stroke.
                 normal=round(math.atan2(-u,v)*8/math.pi)
                 use_y=abs(u)>abs(v)
                 if (-u if use_y else v)<0:
                     normal+=8
-                packed|=0x8000|(0x80 if use_y else 0)|(normal&15)
+                packed|=0x8000|(0x80 if use_y else 0)|(normal&15)<<2
             polar.append(packed)
     write(out/"rx_polar.bin",words(polar))
     write(out/"rx_stamps.bin",stream)
     rows=[f"    .equ RX_ARC,{(BINS+3)*256}",f"    .equ RX_MAX,{max_count}",f"    .equ RX_STRIDE,{stride}","rx_refs:"]
     for i in range(0,len(pointers),4):
         rows.append("    .long "+",".join(f"rx_stamps+{k}" for k in pointers[i:i+4]))
+    # Mirrored strokes visit their cells at the same distances. Most of
+    # these lists are shared.
+    ranks=bytearray(reach(o,x,y) for y in range(8) for x in range(8)
+                    for o in (-130,-128,-2,0))
+    places={}
+    near_max=max(near[-1] for near,path in ranked)
+    rows.append("rx_pairs:")
+    for at,(near,path) in zip(pointers,ranked):
+        item=struct.pack(">4h",*(RANK_STRIDE*(near_max-c) for c in near))+path
+        if item not in places:
+            places[item]=len(ranks)
+            ranks+=item+bytes(len(item)&1)
+        rows.append(f"    .long rx_stamps+{at+8},rx_ranks+{places[item]}")
+    rows.insert(0,f"    .equ RX_NEAR,{NEAR}")
+    rows.insert(0,f"    .equ RX_NEAR_MAX,{near_max}")
+    rows.insert(0,f"    .equ RX_RANK_STRIDE,{RANK_STRIDE}")
+    write(out/"rx_ranks.bin",ranks)
     write(out/"rx_dispatch.inc","\n".join(rows)+"\n")
 
 
@@ -363,6 +399,7 @@ def main():
     phases=cues(out)
     write(out/"reactor.h",f"""#define RX_COUNT {COUNT}
 #define RX_TILES {count}
+#define RX_NEAR {NEAR}
 {phases}
 """)
 

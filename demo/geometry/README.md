@@ -2,9 +2,10 @@
 
 The ray flies through the submerged city at bars 16 to 27 and returns for the
 ascent at bars 104 to 111. Both sequences use one 38-vertex, 49-triangle mesh.
-On an NTSC Mega Drive the hull redraws at 20 Hz. Particles, refraction, lights
-and scrolling update on all 60 fields. The two parts together occupy about
-288 KiB of cartridge space when sharing the sky and sea with Daybreak.
+On an NTSC Mega Drive the hull is redrawn at 20 Hz and glides towards its next
+pose on the two fields in between. The tail, particles, refraction, lights and
+scrolling also update on all 60 fields. The two parts together occupy about
+291 KiB of cartridge space when sharing the sky and sea with Daybreak.
 
 The [last gate of Flight](INLET.md) looks into this city before the ray
 appears. Both sides of the metal ring keep moving through the crossing.
@@ -62,6 +63,19 @@ change.
   that page need uploading. The 68000 clears just the old rows of the
   map and the new pattern area, eight tiles per pass. The last transfer
   swaps the map and light rig.
+* Two poses are known before a new picture appears. [glide.S](glide.S)
+  sorts the movement of all 38 vertices into fourteen bands of sixteen
+  lines and twenty columns of sixteen pixels. Line scroll and column
+  scroll then carry the finished picture one third and two thirds of the
+  way. On average this removes close to half of the error of a hull that
+  holds still. The wing lights ride along and the tail links, which are
+  sprites, move to their exact places. The columns rest while the camera
+  breaks the surface, and only the lines move above the water.
+* One face behind each shoulder is nearly always covered by its two
+  neighbours. Four small cross products find those poses and leave it out.
+* When a pose runs late, up to sixteen of its last faces wait until the
+  first update of the next one is on its way. Every hull is still
+  complete before its first pattern leaves for the VDP.
 * Two highlights trace the leading edges of the wings at 60 Hz. Each
   follows five projected joints saved with the visible page. The two
   sides move in opposite directions during the doubled theme and slow
@@ -94,7 +108,7 @@ It inserts these rows between the glints and the tail. The hull keeps its
 actual projected shape, shading and wing wave. Both scrolling planes
 are now available for the city and the emerging spiral.
 
-The city still owns the final four rows of each incoming name table, so
+City patterns live in the final four rows of each incoming name table, so
 the spiral uses a seven-row vertical offset. The ring opens two rows at
 a time. An interrupt every second line doubles the height of the vortex
 while leaving the buildings full resolution. A shared rolling wave pulls

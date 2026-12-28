@@ -39,7 +39,7 @@ python -B demo/build.py
 Get-FileHash out/undertow/Undertow.md
 ```
 
-Open **`out/undertow/Undertow.md`** as a Mega Drive ROM in an emulator. The file is a flat cartridge image. The A364 build has SHA-256 `d113fc382c249bdcf50f595f93bac47e430c94333b5ade63bdfed35a018329a5`.
+Open **`out/undertow/Undertow.md`** as a Mega Drive ROM in an emulator. The file is a flat cartridge image. The 1C0A build has SHA-256 `50a6777d4f553b00da32872dc9dbfa75e5cb3339f1e7a61811889065aa9bbed7`.
 
 The show loops after 3 minutes 25 seconds on NTSC. PAL advances six score ticks every five refreshes. The demo contains bright flashes and fast rotation.
 
@@ -62,7 +62,7 @@ python -B demo/verify.py
 python -B demo/check_show.py out/undertow --core genesis_plus_gx --passes 1 --pal
 ```
 
-The [prepared assets](demo/assets/) are enough for a full build. The [offline tools](demo/tools/) document the earlier conversion steps. Some take source illustrations, film clips, SciPy or OpenCV as additional inputs. The repository excludes the original media, compilers, emulator binaries and recordings.
+The [prepared assets](demo/assets/) are enough for a full build. The [offline tools](demo/tools/) document the earlier conversion steps. Some take source illustrations, film clips, SciPy, OpenCV or PyTorch as additional inputs. The repository excludes the original media, compilers, emulator binaries and recordings.
 
 ## Use anything you like
 

@@ -11,7 +11,8 @@ reuse its pattern memory. No extra pictures of the transition are stored.
 * From local tick 390, [inlet.c](inlet.c) builds two temporary maps in
   RAM, a few cells per field. The first reflects the harbor skyline.
   The second redirects city patterns whose normal addresses still hold
-  the metal. As the distant gates disappear, their sprite banks become
+  the metal. Sixteen more go to the gaps behind the sprite and line
+  tables. As the distant gates disappear, their sprite banks become
   available for the rest of the city. Both planes still fill the frame.
 * At tick 741, the skyline and its reflection share one vertical offset.
   The ripples still shift the surface sideways on every line. The first

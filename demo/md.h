@@ -57,6 +57,7 @@ void slice(void);
 /* Like slice, but return as soon as the batch has been submitted. Do not
    modify the source until the following VBlank has consumed it. */
 void slice_async(void);
+extern volatile u16 pending;       /* zero once the last batch has gone out */
 /* Optional H-interrupt handler. Must preserve any registers it uses and
    return via rte. Request with reg(0,0x14) in init. Arm R10 in the
    scan_start callback at reveal. Otherwise a masked interrupt can

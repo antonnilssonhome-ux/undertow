@@ -13,6 +13,7 @@ import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from capture import open_core
+from geometry.environment import CITY_SLOTS
 
 
 def decode(words):
@@ -46,7 +47,7 @@ def check(folder,pal):
         harbor[start:start+size//32]=decode(words(name,4228,size//2))
     city=words("ray_city",831*32,2048).reshape(32,64)
     submerged=np.zeros_like(harbor)
-    for dst,src,n in ((609,0,671),(1392,671,144),(1648,815,16)):
+    for dst,src,n in CITY_SLOTS:
         submerged[dst:dst+n]=decode(words("ray_city",src*32,n*16))
     sine=words("sin256",0,256).astype(np.int16).astype(int)
     y,x=np.mgrid[:224,:320]
@@ -65,7 +66,7 @@ def check(folder,pal):
             if phases and (not emu.get("on_screen") or emu.get("missed")):
                 raise RuntimeError(f"Display or timing failure at {entry}+{t}")
             if phases and entry==1536:
-                for dst,src,n in ((609,0,671),(1392,671,144),(1648,815,16)):
+                for dst,src,n in CITY_SLOTS:
                     assert np.array_equal(vram[dst*16:(dst+n)*16],words("ray_city",src*32,n*16))
                 assert np.array_equal(vram[0xe000//2:0xf000//2].reshape(32,64),city)
                 break

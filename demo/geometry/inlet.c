@@ -44,7 +44,7 @@ static void compose(u16 strip)
             u16 cell=*src++;
             u16 tile=cell&2047;
             if ((u16)(tile-870)<143) tile-=870-435;
-            if ((u16)(tile-1648)<16) tile-=1648-578;
+            if ((u16)(tile-1652)<8) tile-=1652-578;
             *dst++=P2|(cell&(HF|VF))|tile;
         }
     } else {
@@ -68,15 +68,16 @@ void inlet_build(u16 t)
     static const Strip parts[]={
         {632,1664,128,ray_sprites},{632,1984,64,art_bay.map},
         {632,609,261,ray_city},{632,435,143,ray_city+261*32},
-        {632,578,16,ray_city+815*32},{632,INLET_LIGHTS,10,lights},
+        {632,578,8,ray_city+807*32},{632,INLET_LIGHTS,10,lights},
+        {632,1940,12,ray_city+815*32},{632,1980,4,ray_city+827*32},
         {632,0xe800/32,64,D.surface[16]},
-        {721,1460,76,ray_city+739*32},{723,1013,70,ray_city+404*32},
+        {721,1460,76,ray_city+731*32},{723,1013,70,ray_city+404*32},
         {726,1083,18,ray_city+474*32},{728,1101,9,ray_city+492*32},
         {730,1110,25,ray_city+501*32},{732,1135,25,ray_city+526*32},
         {733,1160,25,ray_city+551*32},{734,1185,25,ray_city+576*32},
-        {735,1210,25,ray_city+601*32},{736,1392,18,ray_city+671*32},
+        {735,1210,25,ray_city+601*32},{736,1396,8,ray_city+671*32},
         {738,1235,25,ray_city+626*32},{739,1260,20,ray_city+651*32},
-        {741,0xe000/32,64,D.surface[0]},{744,1410,50,ray_city+689*32},
+        {741,0xe000/32,64,D.surface[0]},{744,1408,52,ray_city+679*32},
         {65535,0,0,0}
     };
     const Strip *s=parts+D.packet;
@@ -168,20 +169,23 @@ void inlet_leave(u16 t)
         reg(0,4);
         reg(10,255);
         reg(16,1);
-        vram_clear(PLANE_A,3584);
+        vram_clear(PLANE_A,4096);
         vram_clear_step(HSCROLL,448,4);
         vsram(0,level,4);
         break;
     case 1:
         vram(870*32,ray_city+261*32,143*32);
-        vram(1648*32,ray_city+815*32,16*32);
+        vram(1652*32,ray_city+807*32,8*32);
         break;
     case 2:
         vram(PLANE_B,CITY_MAP,4096);
         cram(0,ray_grades[0],128);
         break;
     case 3:
-        vram_clear(0xa000,3584);
+        /* The four rows below the picture hold city patterns, except
+           for the two that the sliding hull can uncover. */
+        vram_clear(0xa000,3584+128);
+        vram_clear(0xaf80,128);
         break;
     case 4:
         vram(0xf800,ray_sprites+4096,2048);

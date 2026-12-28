@@ -15,10 +15,18 @@ typedef struct {
     Note channel[5];
     u16 tick,gate,sub;
     Lamp sat[29];
+    u16 age,star;
+    /* Distance from the winning sample for every cell of the map. */
+    u16 pad2[8][64];
+    u16 near[28][64];
+    u16 pad3[8][64];
 } Machine;
 
 #define machine (*(Machine *)work)
+#define STAR_TILT 7
 _Static_assert(sizeof(Machine)<=sizeof(work),"reactor work area");
+_Static_assert(__builtin_offsetof(Machine,near)-__builtin_offsetof(Machine,map)==RX_NEAR,
+               "reactor distance table");
 
 extern const u8 rx_tiles[];
 extern const u8 rx_glints[];
@@ -36,6 +44,8 @@ extern void rx_clear(void *map);
 extern void rx_arc(void *to,u16 variation);
 extern void rx_open(void *to,u16 aperture);
 extern void rx_paint(const void *points,void *map,u16 form);
+extern void rx_sweep(void *map);
+extern void rx_weave(const void *points,void *map,u16 age);
 
 #if LINK_ASCENT
 extern void ascent_prime(u16 step);
@@ -336,6 +346,7 @@ static void start(void)
     reg(12,0x89);
     machine.next=rx_notes;
     machine.tick=0;
+    machine.age=machine.star=0;
     memset(machine.channel,0,sizeof(machine.channel));
     for(u16 i=0;i<14;i++) {
         Lamp *s=machine.sat+i;
@@ -427,11 +438,26 @@ void reactor_draw(u16 t)
     } else level=0;
     pose(t,form,bend);
     TRACE(rx_pose,CLOCK);
-    rx_clear(machine.map);
+    /* Age one row of the distance table per picture. All of it stays
+       within the range that a signed difference of ages can order. */
+    u16 age=--machine.age&255;
+    u32 far=(u16)((age+1)<<8);
+    far|=far<<16;
+    u32 *row=(u32 *)machine.near[-age&31];
+    for(u16 i=0;i<8;i++) { *row++=far; *row++=far; }
+    /* The star has the front surface to itself, unless the controller
+       tilts it so far that it can cross itself. Its first picture still
+       sorts by name word and leaves a clean back wall for the next. */
+    u16 star=0;
+    if(form==2 && bend>-STAR_TILT && bend<STAR_TILT) star=machine.star?2:1;
+    if(star==2) rx_sweep(machine.map);
+    else rx_clear(machine.map);
+    machine.star=star;
     TRACE(rx_clear_time,CLOCK);
     rx_project(machine.rows,machine.coords,form);
     TRACE(rx_points,CLOCK);
-    rx_paint(machine.coords,machine.map,t>=744?4:t>=600?5:form);
+    if(star==2) rx_weave(machine.coords,machine.map,age);
+    else rx_paint(machine.coords,machine.map,t>=744||star?4:t>=600?5:form);
     TRACE(rx_stamps,CLOCK);
     spark_gap(machine.channel+1,0);
     spark_gap(machine.channel+3,1);

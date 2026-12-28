@@ -22,8 +22,8 @@ import build
 import capture
 
 
-# Batch in engine.c has 19 words of metadata, a long pointer and 48 packets.
-HEADER_WORDS = 21
+# Batch in engine.c has 19 words of metadata, two long pointers and 48 packets.
+HEADER_WORDS = 23
 MAX_PACKETS = 48
 PACKET_WORDS = 8
 BATCH_WORDS = HEADER_WORDS + MAX_PACKETS * PACKET_WORDS
@@ -66,8 +66,8 @@ def check_image(image, syms):
 
 
 def decode(words, previous, used, stats):
-    step, lo, hi, a, b, c, command, tail = words
-    require([w >> 8 for w in words[:6]] == [0x8f, 0x93, 0x94, 0x95, 0x96, 0x97], "Register order")
+    step, hi, lo, c, b, a, command, tail = words
+    require([w >> 8 for w in words[:6]] == [0x8f, 0x94, 0x93, 0x97, 0x96, 0x95], "Register order")
     require(c < 0x9780, "Unexpected DMA fill or copy")
     step &= 255
     size = ((lo & 255) | ((hi & 255) << 8)) * 2
@@ -155,9 +155,9 @@ def inspect(folder, used, pal, probe):
                 if pending:
                     require(pending in (1, 2) and e.get("writing") != pending-1, "Queue ownership")
                     q = base + (pending-1)*BATCH_WORDS
-                    count, size, nregs = ram[q:q+3].tolist()
+                    count, size, _, _, nregs = ram[q:q+5].tolist()
                     require(count <= MAX_PACKETS and nregs <= 16, "Batch overflow")
-                    require(all(0x8000 <= r < 0x9800 for r in ram[q+3:q+3+nregs]), "Bad register")
+                    require(all(0x8000 <= r < 0x9800 for r in ram[q+5:q+5+nregs]), "Bad register")
                     delay = (e.get("deadline") - e.frame()) & 65535
                     if delay <= 1 or delay >= 32768:
                         expected = size

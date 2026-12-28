@@ -88,6 +88,74 @@ send_dma:
     move.w #0x8f02,(a1)
     rts
 
+/* Queue one transfer. The upper byte of every register word in both
+   lists is constant, so two MOVEPs lay all five numbers between them.
+   Anything unusual (setup, a full list, an odd address or a crossing of
+   a 128 KiB bank) goes to the general routine in engine.c instead.
+   outgoing points at a full list whenever the quick path is closed. */
+    .macro enqueue slow
+      movea.l outgoing,a0
+      cmpi.w #48,(a0)
+      bhs.w \slow
+      move.l 8(sp),d1
+      lsr.l #1,d1
+      bcs.w \slow
+      move.w 14(sp),d0
+      beq.w \slow
+      lsr.w #1,d0
+      bcs.w \slow
+      movea.w d1,a1
+      add.w d0,d1
+      bcs.w \slow
+      move.w a1,d1
+      bclr #23,d1
+      movea.l 4(a0),a1
+      addq.w #1,(a0)
+      movep.l d1,5(a1)
+      movep.w d0,3(a1)
+      add.w d0,d0
+      add.w d0,2(a0)
+      moveq #16,d0
+      add.l a1,d0
+      move.l d0,4(a0)
+      move.w 6(sp),d0
+    .endm
+    .globl vram,vram_step,cram,vsram
+vram:
+    enqueue vram_any
+    move.w #0x8f02,(a1)
+1:  move.w d0,d1
+    andi.w #0x3fff,d0
+    ori.w #0x4000,d0
+    move.w d0,12(a1)
+    rol.w #2,d1
+    andi.w #3,d1
+    ori.w #0x80,d1
+    move.w d1,14(a1)
+    rts
+vram_step:
+    enqueue vram_step_any
+    move.w 18(sp),d1
+    ori.w #0x8f00,d1
+    move.w d1,(a1)
+    bra.s 1b
+cram:
+    tst.w prime
+    bne.w cram_any
+    enqueue cram_any
+    move.w #0x8f02,(a1)
+    ori.w #0xc000,d0
+    move.w d0,12(a1)
+    move.w #0x80,14(a1)
+    rts
+vsram:
+    enqueue vsram_any
+    move.w #0x8f02,(a1)
+    ori.w #0x4000,d0
+    move.w d0,12(a1)
+    move.w #0x90,14(a1)
+    rts
+
     .globl memcpy,memset
 /* Every buffer fits in 64 KiB. Odd addresses are legal for the byte path. */
 memcpy:

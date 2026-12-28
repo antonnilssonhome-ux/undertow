@@ -22,6 +22,7 @@ def write(path, data):
 def model(out):
     vertices = []
     faces = []
+    spare = []
     indices = {}
 
     def point(label, x, y, z, hinge=0):
@@ -68,6 +69,9 @@ def model(out):
         # Rear shell, red inlaid warning stripes and reflective front panels.
         triangle(hip, shoulder, trail, 2)
         triangle(shoulder, tape, trail, 4)
+        # The first half of this pair is almost always behind its
+        # neighbours. manta.c tests that and leaves it out.
+        spare.append(len(faces))
         quad(trail, tape, mid, elbow, 3, 2)
         triangle(mid, elbow, tip2, 5)
         triangle(tip2, elbow, hook, 3)
@@ -86,7 +90,9 @@ def model(out):
     triangle(keel, fin, root, 10)
 
     lines = [f"#define GEO_POINT_COUNT {len(vertices)}",
-             f"#define GEO_FACE_COUNT {len(faces)}"]
+             f"#define GEO_FACE_COUNT {len(faces)}",
+             f"#define GEO_L_SPARE {spare[0]}",
+             f"#define GEO_R_SPARE {spare[1]}"]
     lines += [f"#define GEO_{k} {v}" for k, v in indices.items()]
     lines += ["static const Vertex model[GEO_POINT_COUNT] = {"]
     lines += ["    {%d,%d,%d,%d}," % v for v in vertices]
@@ -143,6 +149,9 @@ def axes(out,vertices,indices):
              f"    move.w {offset(-10)}(a2),d5",
              "    .endm"]
     write(out/"manta_axes.inc","\n".join(code)+"\n")
+    # A third of the mean of k moving points, as a fraction of 65536.
+    share=[0]+[round(65536/(3*k)) for k in range(1,4*len(vertices)+4)]
+    write(out/"glide.inc","    .word "+",".join(map(str,share))+"\n")
 
 
 def spans(out):

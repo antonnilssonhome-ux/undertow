@@ -40,7 +40,7 @@ The title reflection uses separate horizontal and vertical displacement for each
 
 ### Three different 3D renderers
 
-* [The manta](geometry/README.md) has 38 vertices and 49 triangles. The camera, joint bending, projection, edge walking and shading run on the 68000. It packs only the eight-line strips crossed by the hull, using a fixed painter's order suited to the thin shell. The 320 × 224 polygon grid and the slower pose rate let the tips travel across most of the picture. The pose test includes 55,744 combinations of time and steering.
+* [The manta](geometry/README.md) has 38 vertices and 49 triangles. The camera, joint bending, projection, edge walking and shading run on the 68000. It packs only the eight-line strips crossed by the hull, using a fixed painter's order suited to the thin shell. The 320 × 224 polygon grid and the slower pose rate let the tips travel across most of the picture. Between two poses, line and column scroll slide the hull towards the next one on every field. The pose test includes 55,744 combinations of time and steering.
 * [The trench](trench/README.md) is a 256 × 256 height and material field sampled 1,440 times per view. At 30 Hz the camera can climb, bank and turn. The logical 80 × 72 terrain fills a 320 × 144 viewport. Each sample has four ink nibbles, with the planes offset to interleave them. The sky, small rays, arches and coral can move independently. This builds on the projection in [Voxel Space](https://github.com/s-macke/VoxelSpace) and the two-plane technique in [Sik's Voxelscape](https://www.arkagis.com/voxel/).
 * [Reactor](reactor/README.md) projects 56 points in three coordinates every field. The shape and rotation come from harmonic coefficients and the music. The 68000 finds the local tangent, orders the surface in depth and selects among 840 shaded patches, including 60 for the rounded ends. Those same patches make the knot, rings, five-point iris and helix.
 
@@ -54,9 +54,11 @@ This is a specialized ray tracer. A horizontal pair shares a sample and the angu
 
 [Maelstrom](fx/polar.s) uses 2,240 sampling instructions. Each instruction's displacement and choice of one of six texture bases encode the local texture coordinates and the difference to the neighboring sample. Two counter-rotating materials share the four-bit output. In the last 32 score ticks, the 68000 replaces 70 reads per tick in a RAM copy with equal-length transparent writes. The spiral dissolves in the order in which the sampler changes.
 
-The [video encoder](tools/film.py) has a dictionary of 1,023 whole tiles and 4,096 smaller 4 × 4 patches. Four 12-bit references take six bytes and make a new 8 × 8 tile. Each picture uses 161 to 184 such detail tiles plus a run-coded 40 × 28 map. The VDP applies the palette, brightness and flips. Sorting the fixed dictionary by first use lets 379 patterns and the first camera picture fit behind the vortex. The rest arrive while the movie plays.
+The [video encoder](tools/film.py) has a dictionary of 1,023 whole tiles and 4,096 smaller 4 × 4 patches. Four 12-bit references take six bytes and make a new 8 × 8 tile. Each picture uses 166 to 184 such detail tiles plus a run-coded 40 × 28 map. The VDP applies the palette, brightness and flips. Sorting the fixed dictionary by first use lets 379 patterns and the first camera picture fit behind the vortex. The rest arrive while the movie plays.
 
-The linked stream occupies 1,027,010 bytes, 24.49 percent of the cartridge. It includes 368 picture records. NTSC uses 367 pictures, ending at index 366. PAL selects 307, ending at 367. [The independent decoder](fx/check_film.py) compares the unpermuted reel against the emulated VDP down to the palette and priority of every sample. All 48,312,320 pixels matched. It also verifies the 38 strips cut from the last picture and used as moving sprites.
+The encoder picks the shape, flip and palette of a tile together, by the difference in colour from the footage. The close-up has a palette of its own. [The scene](fx/medusa.c) loads those 64 entries in the same blanking interval as the cut, so the first and last shots keep theirs. The slow shading of the water in that shot becomes one flat blue, which saves its tiles for the animal. When tiles compete for extra detail, the bell counts for about twice as much as the water.
+
+The linked stream occupies 1,012,636 bytes, 24.14 percent of the cartridge. It includes 368 picture records. NTSC uses 367 pictures, ending at index 366. PAL selects 307, ending at 367. [The independent decoder](fx/check_film.py) compares the unpermuted reel against the emulated VDP down to the palette and priority of every sample. All 48,312,320 pixels matched. It also verifies the 38 strips cut from the last picture and used as moving sprites.
 
 In [Bloom](fx/bloom.s) seven moving lights contribute to a scalar field. The largest possible sum in a byte is 252, so a longword addition sums four samples without carrying into a neighbor. The corners select one of 1,056 reusable bilinear patches and their reflections. As the bell separates into lenses, the console starts computing the first mirror rays in spare time.
 
@@ -64,7 +66,7 @@ In [Bloom](fx/bloom.s) seven moving lights contribute to a scalar field. The lar
 
 [The guardian](fx/swim.s) is a 160 × 80 image bent over 20 joints. The renderer samples pairs of columns at independent heights and clips the transfer to the moving outline. The temple scrolls through a 512-pixel panorama. The gong at tick 576 sends the same circular chord calculation used by Flight through the statue's eye.
 
-[Daybreak](daybreak/README.md) projects a 256 × 256 texture into up to 25 strips of 80 texels each refresh. During the climb the small glider is resampled in both directions. [Coda](fx/orbit.s) rotates a 384 × 176 world texture over a tilted sphere with a fixed viewing axis. Two adjacent texels share latitude but retain their separate longitudes. [The offline sampler](tools/coda.py) encodes the projection, illumination and ring occlusion. The moving surface uses 171 tiles, 5,472 bytes per redraw. The player's note changes the longitude. The final eclipse reuses the start of the show to turn the orbital rim back into the sun.
+[Daybreak](daybreak/README.md) projects a 256 × 256 texture into up to 25 strips of 80 texels each refresh. During the climb the small glider is resampled in both directions. [Coda](fx/orbit.s) rotates a 384 × 176 world texture over a tilted sphere with a fixed viewing axis. Two adjacent texels share latitude but retain their separate longitudes. [The offline sampler](tools/coda.py) encodes the projection, illumination and ring occlusion. The night palette repeats the day colours at about half their brightness, and a per-pixel dither carries the shadow across the edge between them. The moving surface uses 171 tiles, 5,472 bytes per redraw. The player's note changes the longitude. The final eclipse reuses the start of the show to turn the orbital rim back into the sun.
 
 ## Time belongs to the music
 
@@ -80,7 +82,7 @@ A note in the composition can drive a shared pulse or a specific movement. In Si
 
 ## How sixteen scenes share a cartridge
 
-The [foreground](engine.c) works on a private list of transfers. The vertical interrupt submits only finished work, selects the raster table, reads the pad and plays the next score packet. An expensive renderer can submit a partial transfer to its hidden bank while keeping the old image moving. A normal handoff invokes the next scene's join routine directly. It never runs the cold loader or disables the picture at a chapter boundary.
+The [foreground](engine.c) works on a private list of transfers. Two MOVEP instructions in [boot.s](boot.s) lay the length and address of a transfer between the register numbers that a packet keeps from the start. The vertical interrupt submits only finished work, selects the raster table, reads the pad and plays the next score packet. An expensive renderer can submit a partial transfer to its hidden bank while keeping the old image moving. A normal handoff invokes the next scene's join routine directly. It never runs the cold loader or disables the picture at a chapter boundary.
 
 * Horizon translates the old sunset into Flight's palette in small groups while the title is still up. The last gate then uses its interior to expose the next city. [Solar gate](fx/LAUNCH.md) and [City gate](geometry/INLET.md) document both crossings.
 * The rays for Optics begin while the last seven Bloom lights are still moving. On the way out, six shards keep the last sampled reflection across the cut into [Fracture](fracture/README.md).
@@ -91,23 +93,23 @@ The base VRAM layout places the plane tables at `C000` and `E000`, the sprite ta
 
 ### Accounted space
 
-[The map audit](budget.py) follows all 320 linked ranges in address order. Executable sections, including embedded tables, occupy 391,984 bytes. The other sections occupy 3,793,628 bytes. Constants include the film, textures, palettes, patch dictionaries, musical events and geometric lookup tables.
+[The map audit](budget.py) follows all 325 linked ranges in address order. Executable sections, including embedded tables, occupy 396,012 bytes. The other sections occupy 3,796,620 bytes. Constants include the film, textures, palettes, patch dictionaries, musical events and geometric lookup tables.
 
 | Group | Bytes | Group | Bytes |
 |---|---:|---|---:|
 | Horizon | 62,814 | Flight | 81,534 |
-| Geometry and Ascent | 295,264 | Maelstrom | 154,102 |
-| Medusa including its decoder | 1,038,745 | Bloom | 256,782 |
+| Geometry and Ascent | 297,812 | Maelstrom | 154,102 |
+| Medusa including its decoder | 1,024,721 | Bloom | 256,782 |
 | Optics | 228,996 | Fracture | 123,204 |
 | Siren | 114,704 | Trench | 407,006 |
 | Temple | 107,178 | Current | 148,844 |
-| Reactor | 288,230 | Daybreak | 240,888 |
-| Coda | 342,214 | Eclipse | 9,252 |
+| Reactor | 306,608 | Daybreak | 240,888 |
+| Coda | 341,926 | Eclipse | 9,252 |
 | Music | 208,101 | Shared radius table | 65,536 |
-| System | 12,184 | Alignment | 34 |
-| **Used** | **4,185,612** | **Padding** | **8,692** |
+| System | 12,592 | Alignment | 32 |
+| **Used** | **4,192,632** | **Padding** | **1,672** |
 
-The flat image is exactly 4,194,304 bytes. [The linker](cart.ld) places 53,364 bytes in 68000 work RAM, including a 51,200-byte scratch area that the effects share. This leaves 12,172 bytes above the static allocation for the stack. The Z80 allocation leaves 28 bytes spare.
+The flat image is exactly 4,194,304 bytes. [The linker](cart.ld) places 53,376 bytes in 68000 work RAM, including a 51,200-byte scratch area that the effects share. This leaves 12,160 bytes above the static allocation for the stack. The Z80 allocation leaves 28 bytes spare.
 
 ### Timing in a normal NTSC loop
 
@@ -115,25 +117,24 @@ A main update counts a call that presents a new pose. An intermediate transfer c
 
 | Chapter | Fields | Main updates | Peak DMA bytes | Peak active line |
 |---|---:|---:|---:|---:|
-| Horizon | 768 | 768 | 4,960 | 205 |
-| Flight | 768 | 768 | 5,664 | 213 |
-| Geometry | 1,152 | 388 | 5,728 | 195 |
-| Maelstrom | 384 | 384 | 5,768 | 175 |
-| Medusa | 768 | 402 | 6,080 | 193 |
-| Bloom | 768 | 768 | 6,194 | 212 |
-| Optics | 1,152 | 414 | 6,172 | 205 |
-| Fracture | 384 | 384 | 6,048 | 210 |
-| Siren | 768 | 768 | 5,132 | 197 |
-| Trench | 768 | 408 | 6,384 | 202 |
-| Temple | 768 | 768 | 5,656 | 206 |
-| Current | 768 | 768 | 5,728 | 187 |
-| Reactor | 768 | 768 | 5,060 | 206 |
-| Ascent | 768 | 260 | 5,476 | 190 |
-| Daybreak | 768 | 768 | 4,972 | 209 |
-| Coda | 768 | 768 | 5,968 | 211 |
+| Horizon | 768 | 768 | 4,960 | 195 |
+| Flight | 768 | 768 | 5,408 | 204 |
+| Geometry | 1,152 | 388 | 5,776 | 205 |
+| Maelstrom | 384 | 384 | 5,768 | 164 |
+| Medusa | 768 | 402 | 6,080 | 184 |
+| Bloom | 768 | 768 | 6,194 | 203 |
+| Optics | 1,152 | 414 | 6,172 | 198 |
+| Fracture | 384 | 384 | 6,048 | 198 |
+| Siren | 768 | 768 | 5,132 | 188 |
+| Trench | 768 | 408 | 6,384 | 193 |
+| Temple | 768 | 768 | 5,656 | 200 |
+| Current | 768 | 768 | 5,728 | 182 |
+| Reactor | 768 | 768 | 5,060 | 198 |
+| Ascent | 768 | 260 | 5,892 | 207 |
+| Daybreak | 768 | 768 | 4,972 | 199 |
+| Coda | 768 | 768 | 5,968 | 204 |
 
 These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 27 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
-
 ## Further reading
 
 [Kabuto's timing observations](https://www.plutiedev.com/mirror/kabuto-hardware-notes) and [Rodrigo Copetti's architecture overview](https://www.copetti.org/writings/consoles/mega-drive-genesis/) cover the hardware behind these effects.
