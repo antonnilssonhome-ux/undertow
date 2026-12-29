@@ -8,7 +8,7 @@ OpenAI image generation supplied the illustrations for Horizon, Flight, Siren an
 
 ## Underwater film
 
-Medusa uses three excerpts from NOAA expeditions. The cartridge plays its own score over the footage. The [encoder](demo/tools/film.py) lists the input file digests, start times and frame counts.
+Medusa uses three excerpts from NOAA expeditions. The [encoder](demo/tools/film.py) lists the input file digests, start times and frame counts.
 
 1. NOAA Ocean Exploration, *2019 Southeastern U.S. Deep-sea Exploration*. [Dive 7 jellyfish](https://oceanexplorer.noaa.gov/multimedia/okeanos-explorations-ex1907-dailyupdates-nov7-media-dive07-jellyfish/)
 2. NOAA Office of Ocean Exploration and Research, *Exploring Deep-sea Habitats off Puerto Rico and the U.S. Virgin Islands* (2018). [Dive 8, Psychedelic Medusa](https://commons.wikimedia.org/wiki/File:Okeanos_Explorer_PR_and_USVI_Dive_8-_Psychedelic_Medusa-NOAA-1280x720.webm)
@@ -16,6 +16,6 @@ Medusa uses three excerpts from NOAA expeditions. The cartridge plays its own sc
 
 ## Tools and technical references
 
-- SGDK supplied the 68000 GCC toolchain. Python, NumPy and Pillow generate the cartridge tables and graphics. Some offline converters also use SciPy and OpenCV.
-- Genesis Plus GX, PicoDrive and BlastEm provided emulated hardware for testing through libretro. The chapter index and glass example use Genesis Plus GX captures.
+- 68000 GCC from SGDK. Python, NumPy and Pillow for the generators, SciPy and OpenCV in some offline converters.
+- Genesis Plus GX, PicoDrive and BlastEm as libretro cores for testing. The chapter index and the Current frame are Genesis Plus GX captures.
 - [Sebastian Macke’s Voxel Space](https://github.com/s-macke/VoxelSpace) and [Sik’s Voxelscape](https://www.arkagis.com/voxel/) informed the terrain renderer. [Inside Undertow](demo/TECHNIQUE.md) links the timing and display references alongside the techniques that use them.

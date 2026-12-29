@@ -35,9 +35,9 @@ Bar and tick counts start at zero. The first three numeric columns are absolute.
 
 ## Play along
 
-Tap **B** for a short note or hold it for a countermelody. While holding B, move **Up** or **Down** to jump to the higher or lower part. Try holding a note through the last drum roll in Fracture. It rings out alone for an instant before the choir enters.
+Tap **C** for a short note or hold it for a countermelody. While holding C, move **Up** or **Down** to jump to the higher or lower part. Try holding a note through the last drum roll in Fracture. It rings out alone for an instant before the choir enters.
 
-To keep a rhythm going, play for two bars, then hold **Up** and tap **Start**. The last two bars repeat. Add notes with **B** as the phrase comes round. Hold **Down** and tap **Start** to clear it. The loop records your fingering, so the notes follow every chord change and the key change on the ascent.
+To keep a rhythm going, play for two bars, then hold **Up** and tap **Start**. The last two bars repeat. Add notes with **C** as the phrase comes round. Hold **Down** and tap **Start** to clear it. The loop records your fingering, so the notes follow every chord change and the key change on the ascent.
 
 * [lead.py](lead.py) scores three parts in eighth notes. The controller can attack any of them on any field. Each starts with a quick pitch scoop, settles into vibrato and answers an octave away. Above G sharp 5 the answer drops an octave. Letting go leaves a short delayed reflection.
 * [lead.s](lead.s) borrows the second PSG tone from the score's echo. It writes one divider and one level at the end of each active sound interrupt. The FM parts, DAC and percussion clock keep running. With no input the original score owns all three PSG tones.

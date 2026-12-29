@@ -2,13 +2,13 @@
 
 [Playing and building the demo](../README.md) · [Score](music/README.md) · [Art and film](../CREDITS.md)
 
-Undertow targets the 68000, Z80, VDP, YM2612 and PSG in a standard Mega Drive. The ROM has a flat 4 MiB address space. It uses no mapper, extra RAM, coprocessor, disc or external audio. The timing and test results below come from emulator runs of the full show and individual diagnostic builds. Some measurements cover earlier revisions. The show has also run on a real Japanese Model 1 console. That run is not part of these figures.
+Undertow runs on a stock Mega Drive from a flat 4 MiB ROM, with no mapper, extra RAM or coprocessor. The timing and test results below come from emulator runs of the full show and individual diagnostic builds. Some measurements cover earlier revisions. The show has also run on a real Japanese Model 1 console. That run is not part of these figures.
 
 ## Glass in 1,407 colors
 
 ![Native NTSC frame 8976, Genesis Plus GX](review/Current.png)
 
-The moving glass between the two rails occupies columns 32 to 287. Take just that rectangle from the PNG. The following counts the actual output triples in it.
+The moving glass between the two rails occupies columns 32 to 287. This counts the distinct RGB triples in that rectangle.
 
 ```python
 from PIL import Image
@@ -17,9 +17,9 @@ with Image.open("demo/review/Current.png") as picture:
     print(len(glass.getcolors(256 * 224)))
 ```
 
-The result is **1,407**. [The display test](check_show.py) checks more than the count. It orders the 15 measured levels of each channel, then tests every triple against the three permitted sets. It repeats that test for every frame from 8,509 through 9,066 on Genesis Plus GX and the BlastEm core. That is 558 consecutive frames, about 9.31 seconds. Both cores also hold the full set for 465 consecutive PAL frames, from 7,091 through 7,555. These are digital pixel values in each individual frame. PicoDrive returned 1,408 distinct output values at its peak with a different channel mapping. It is excluded from the 15-level test. A screen, analog cable and console revision will affect how many differences someone sees.
+The result is **1,407**. [The display test](check_show.py) checks more than the count. It orders the 15 measured levels of each channel, then tests every triple against the three permitted sets. It repeats that test for every frame from 8,509 through 9,066 on Genesis Plus GX and the BlastEm core. That is 558 consecutive frames, about 9.31 seconds. Both cores also hold the full set for 465 consecutive PAL frames, from 7,091 through 7,555. These are digital pixel values within single frames. PicoDrive returned 1,408 distinct output values at its peak with a different channel mapping. It is excluded from the 15-level test.
 
-The VDP still has 64 palette entries. The three brightness ranges come from the normal, shadow and highlight [output levels](https://gendev.spritesmind.net/forum/viewtopic.php?t=2188). The trick is to use the same few entries many times, with new values for each line. In ranks from 0 to 14, shadow uses 0 through 7, normal uses the eight even ranks and highlight uses 7 through 14. All three channels of a pixel share the same light level. Each set has 512 triples. Shadow and normal share 64, normal and highlight share 64, and shadow and highlight meet in one gray. No color belongs to all three. That leaves `3 × 512 − 64 − 64 − 1 = 1,407` distinct triples.
+The count comes from CRAM writes on every line combined with the normal, shadow and highlight [output levels](https://gendev.spritesmind.net/forum/viewtopic.php?t=2188). In ranks from 0 to 14, shadow uses 0 through 7, normal uses the eight even ranks and highlight uses 7 through 14. All three channels of a pixel share the same light level. Each set has 512 triples. Shadow and normal share 64, normal and highlight share 64, and shadow and highlight meet in one gray. No color belongs to all three. That leaves `3 × 512 − 64 − 64 − 1 = 1,407` distinct triples.
 
 ### How the tower keeps its colors as it twists
 
@@ -28,7 +28,7 @@ The VDP still has 64 palette entries. The three brightness ranges come from the 
 3. [The light solver](tools/caustics.py) traces which points of **one repeating 256 × 64 texture** can light each ink in the untouched performance. It moves 226 of the 16,384 points, preserving the last occurrence of every already covered combination. The 857,088 checks are 558 frames times 512 inks times three light levels. The only output of that adjustment is an 8 KiB sprite mask. The music supplies the radius changes. The controller can steer away from the solved path.
 4. The horizontal interrupt changes three inks and the vertical scroll of both planes. The first instruction writes a pair of colors to a port selected on the previous line. A third write can show at x = 12. The left rail is designed to carry precisely that color, and the right rail supplies a check at x = 307. Neither rail contributes to the count above.
 
-The 68000 takes interrupts between instructions. One long register save could put a color in the wrong place. The foreground code reserves A5 for the moving pointer and A6 for the VDP. [The build](build.py) splits long compiler-generated saves on the time-critical paths, then disassembles the result to check the register choices. The ten-loop BlastEm tests compared the two rail pixels on 1,653,120 NTSC and 1,377,600 PAL scanlines with zero differences. The [Siren braid](fx/prism.s) uses one changing entry per line and moving light operators over the portrait. Its peak was 675 output colors on Genesis Plus GX.
+Interrupt latency depends on the instruction in progress, and a long MOVEM in the foreground is enough to misplace a color. The foreground code reserves A5 for the moving pointer and A6 for the VDP. [The build](build.py) splits long compiler-generated saves on the time-critical paths, then disassembles the result to check the register choices. The ten-loop BlastEm tests compared the two rail pixels on 1,653,120 NTSC and 1,377,600 PAL scanlines with zero differences. The [Siren braid](fx/prism.s) uses one changing entry per line and moving light operators over the portrait. Its peak was 675 output colors on Genesis Plus GX.
 
 ## What the machine draws
 
@@ -135,6 +135,3 @@ A main update counts a call that presents a new pose. An intermediate transfer c
 | Coda | 768 | 768 | 5,968 | 204 |
 
 These are Genesis Plus GX NTSC measurements. The DMA completion marker was always in vertical blank. On 26 fields the remaining interrupt work, which includes the music packet, reached line 0, 1 or 2. An earlier test in BlastEm recorded 31 such fields. Neither showed a missed presentation. PAL's eight-bit vertical counter also visits low values during blanking. The [DMA test](check_dma.py) follows every queued source, stride, destination and split at a 128 KiB boundary. A separate instrumented image checks setup transfers.
-## Further reading
-
-[Kabuto's timing observations](https://www.plutiedev.com/mirror/kabuto-hardware-notes) and [Rodrigo Copetti's architecture overview](https://www.copetti.org/writings/consoles/mega-drive-genesis/) cover the hardware behind these effects.

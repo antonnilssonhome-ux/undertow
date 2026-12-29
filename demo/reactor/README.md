@@ -16,11 +16,11 @@ the shared work area.
 
 ## Play the coil
 
-Hold **B** to strike a gold note. Add **Up** for a turquoise bend or
+Hold **C** to strike a gold note. Add **Up** for a turquoise bend or
 **Down** for a pink one. The bend rotates the trefoil and the iris
 around all three axes. On the linked rings it also brings the loops
 closer together. Once the iris winds into a helix, the same control
-twists the rails. Release B to return to the original choreography.
+twists the rails. Release C to return to the original choreography.
 
 The two sparks follow the new projections on every refresh. The
 electrodes still track their own FM parts, so a held note can turn

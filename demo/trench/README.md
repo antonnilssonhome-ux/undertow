@@ -7,10 +7,10 @@ violet. The last climb brings back the green daylight of the next scene.
 
 ## Fly the camera
 
-Hold **B** to push the camera inward and light the ruins violet. Add
+Hold **C** to push the camera inward and light the ruins violet. Add
 **Up** to climb and bank into a warm sky. **Down** skims the green
 shallows on the opposite bank. The same movement follows a recorded
-phrase on repeat. Release B to ease back onto the original course.
+phrase on repeat. Release C to ease back onto the original course.
 The response builds over four refreshes and decays over sixteen.
 
 At full pressure the radius of the flight changes by two to four

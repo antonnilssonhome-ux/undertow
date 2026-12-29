@@ -21,10 +21,10 @@ That one-use marker expires after 32 video ticks.
 
 ## Play the mirrors
 
-Hold **B** to pull the two satellites around the moon in opposing
+Hold **C** to pull the two satellites around the moon in opposing
 directions. **Up** bends the note higher and sweeps the lights toward
 gold. **Down** turns the orbit back through its original angle and
-brings out the green of the water. Release B to settle into the score.
+brings out the green of the water. Release C to settle into the score.
 The response builds over four refreshes and decays over sixteen. A
 recorded phrase drives the same controls when it repeats.
 

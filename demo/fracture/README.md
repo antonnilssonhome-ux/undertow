@@ -42,7 +42,7 @@ Bar 61 gets two moving shutters from the same buffer. On plane A the horizontal 
 
 ## Playing the shutter
 
-Hold **B** to heat the blades to gold and rock the whole dial. **Up** raises it, opens the iris and turns the metal jade. **Down** lowers it and turns it coral. The two-bar loop can repeat those movements. The dial settles on the pupil over the last 32 active ticks.
+Hold **C** to heat the blades to gold and rock the whole dial. **Up** raises it, opens the iris and turns the metal jade. **Down** lowers it and turns it coral. The two-bar loop can repeat those movements. The dial settles on the pupil over the last 32 active ticks.
 
 Each 32-bit horizontal scroll entry normally holds two independent 16-bit words. The VDP reads only the bottom ten bits of each. [render.s](render.s) uses the spare six bits in the lower word as the fractional horizontal position of the upper plane. The rear picture stays between 278 and 746 scroll units, including all its distortion, so it never carries into those six bits. One long addition per scanline advances both the fractional shear of the foreground and the independent slope of the background.
 

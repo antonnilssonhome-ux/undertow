@@ -8,12 +8,12 @@ camera pitches up into the stars.
 
 ## Steer over the clouds
 
-Hold **B** to draw the camera forward and lift the ray. While playing,
+Hold **C** to draw the camera forward and lift the ray. While playing,
 press **Up** to climb and bank or **Down** to turn the other way and
 skim the dial. The height and lateral offset of the camera change the
 projection of the clouds. The horizon, the eclipse and the reflected
 light stay aligned while the sun and moon move across the sky.
-Release B to rejoin the flight path.
+Release C to rejoin the flight path.
 
 Six stars leave the sky to trace the wingtips. A flare rides each tip.
 Two smaller lights follow its position from three and six refreshes

@@ -12,11 +12,11 @@ appears. Both sides of the metal ring keep moving through the crossing.
 
 ## Play the ray
 
-Hold **B** to play along. The hull turns gold and the ray starts to
-bank. Keep B held and press **Up** to climb into a turquoise turn or
+Hold **C** to play along. The hull turns gold and the ray starts to
+bank. Keep C held and press **Up** to climb into a turquoise turn or
 **Down** to dive into a pink one. The metal changes colour on each
 refresh. Each new polygon pose incorporates the change in yaw, pitch,
-roll and camera position. Release B to settle back onto the original
+roll and camera position. Release C to settle back onto the original
 flight path. The score continues throughout.
 
 The camera pulls back as the turn steepens to keep the near wing in
