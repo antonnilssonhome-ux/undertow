@@ -1,6 +1,6 @@
 # Inside Undertow
 
-[Playing and building the demo](../README.md) · [Score](music/README.md) · [Art and film](../CREDITS.md)
+[Playing and building the demo](../README.md) · [Score](music/README.md) · [Art and film](../CREDITS.md) · [Building the performance analyzer](PERFORMANCE.md)
 
 Undertow runs on a stock Mega Drive from a flat 4 MiB ROM, with no mapper, extra RAM or coprocessor. The timing and test results below come from emulator runs of the full show and individual diagnostic builds. Some measurements cover earlier revisions. The show has also run on a real Japanese Model 1 console. That run is not part of these figures.
 
