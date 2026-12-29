@@ -27,9 +27,13 @@ A Mega Drive / Genesis demo on a stock machine. Sixteen scenes and a 128-bar sco
 |---|---|
 | Horizon, Flight | [Sunset translated into the next palette, raster-split waterline](demo/fx/LAUNCH.md) · [Gate aperture into the city](demo/geometry/INLET.md) |
 | Geometry, Ascent | [49-triangle manta, span filler, poses interpolated with line and column scroll](demo/geometry/README.md) |
+| Maelstrom | [Counter-rotating textures](demo/fx/maelstrom.c) · [Polar sampler](demo/fx/polar.s) |
 | Medusa | [Tile and 4 × 4 patch codec](demo/tools/film.py) · [Playback loop](demo/fx/film.s) |
+| Bloom | [Seven moving lights](demo/fx/bloom.c) · [Field sampling](demo/fx/bloom.s) |
 | Optics, Fracture | [Second and third hit reflections](demo/optics/README.md) · [Polar shutter](demo/fracture/README.md) |
+| Siren | [Portrait and earpiece](demo/fx/siren.c) · [Raster braid](demo/fx/prism.s) |
 | Trench | [Two-plane voxel terrain](demo/trench/README.md) |
+| Temple | [Scrolling panorama](demo/fx/temple.c) · [Koi animation](demo/fx/swim.s) |
 | Current | [1,407 colors in one frame](demo/TECHNIQUE.md#glass-in-1407-colors) · [Raster code](demo/fx/spectrum.s) |
 | Reactor | [Shaded tube built from 840 tiles and name table writes](demo/reactor/README.md) |
 | Daybreak, Coda | [Perspective floor and the climb to the rotating globe](demo/daybreak/README.md) |
