@@ -1,5 +1,5 @@
 /* The blue planet crosses its star, and the light on the far side is
-   the very same sun we met at the start of the loop. */
+   the same sun that appears at the start of the loop. */
 #include "fx.h"
 
 #if LINK_HORIZON

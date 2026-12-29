@@ -1,5 +1,5 @@
-/* The first IRQ reloads the line counter for the water. Starting at 127
-   we send both vertical scrolls from the frame's newly committed table.
+/* The first IRQ reloads the line counter for the water. Starting at line 127,
+   the handler sends both vertical scrolls from the frame's newly committed table.
    The sky uses normal DAC levels, its moving reflection the shadow range. */
 #include "waterline.inc"
     .section .text.water,"ax"

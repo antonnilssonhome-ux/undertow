@@ -59,7 +59,7 @@ static __attribute__((noinline,optimize("Os"))) void tessellate(u16 phase)
 {
     /* Expand the existing 32 x 96 arch and a small close-up inlay
        in five parts. The original sprite rows are 128 bytes apart
-       as we step from one tile column to the next. */
+       between adjacent tile columns. */
     if(phase==1) {
         u32 value=0;
         u32 *lookup=G.pairs;

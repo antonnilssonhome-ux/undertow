@@ -157,7 +157,7 @@ class Console:
         if not ram or lib.retro_get_memory_size(2) < 65536:
             raise RuntimeError("Expected 64 KiB of work RAM")
         self._words = np.ctypeslib.as_array((C.c_uint16 * 32768).from_address(ram))
-        # A modeled boot ROM runs before our vectors. The initial counter
+        # A modeled boot ROM runs before the cartridge vectors. The initial counter
         # could have any value on machines starting with randomized RAM.
         for field in range(600 if self.model_test else 90):
             self.step()

@@ -41,7 +41,7 @@ def packets(rom,symbols,pal):
     opening=packet(rom,symbols["keyframes"])[0]
     prev=-1
     count=10240 if pal else 12288
-    # Continue for a bar after the loop point so we see the restore again.
+    # Continue for a bar after the loop point to check the next restore.
     for field in range(count+count//128):
         f=field%count
         tick=f*6//5 if pal else f
